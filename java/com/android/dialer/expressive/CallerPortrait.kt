@@ -17,15 +17,15 @@
 package com.android.dialer.expressive
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.geometry.Offset
@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
 import com.android.dialer.spam.CarrierCallIdentity
 
 @Composable
@@ -89,8 +90,13 @@ internal fun CarrierSpamWarningOverlay(status: Int, modifier: Modifier = Modifie
 internal fun RoundedCallerAvatar(photo: ImageBitmap?, modifier: Modifier = Modifier, @DrawableRes fallbackPhotoResId: Int = 0) {
     val colors = MaterialTheme.colorScheme
     val painter = rememberCallerPhotoPainter(photo, fallbackPhotoResId)
-    Surface(modifier, shape = MaterialShapes.Cookie9Sided.toShape(), color = colors.secondaryContainer,
-        contentColor = colors.onSecondaryContainer) {
+    Surface(
+        modifier,
+        shape = RoundedCornerShape(24.dp),
+        color = colors.surfaceContainerHigh,
+        contentColor = colors.onSurface,
+        border = BorderStroke(1.dp, colors.outlineVariant),
+    ) {
         if (painter != null) {
             Image(painter, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         } else {

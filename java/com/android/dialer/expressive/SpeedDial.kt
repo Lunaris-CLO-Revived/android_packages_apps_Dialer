@@ -19,6 +19,7 @@
 
 package com.android.dialer.expressive
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,7 +34,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.IconButton
@@ -72,8 +75,8 @@ internal fun SpeedDialScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp + bottomInset),
-        verticalArrangement = Arrangement.spacedBy(2.dp)
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp + bottomInset),
+        verticalArrangement = Arrangement.spacedBy(0.dp)
     ) {
         item {
             Row(
@@ -133,12 +136,11 @@ private fun SpeedDialRow(
     onCall: (String) -> Unit
 ) {
     val assigned = entry != null
+    val first = key == SpeedDialStore.SPEED_DIAL_KEYS.first
+    val last = key == SpeedDialStore.SPEED_DIAL_KEYS.last
     Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = dialerGroupedShape(
-            first = key == SpeedDialStore.SPEED_DIAL_KEYS.first,
-            last = key == SpeedDialStore.SPEED_DIAL_KEYS.last
-        ),
+        modifier = Modifier.fillMaxWidth().commandGroupSlice(first, last),
+        shape = dialerGroupedShape(first = first, last = last),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         contentColor = MaterialTheme.colorScheme.onSurface
     ) {
@@ -155,12 +157,13 @@ private fun SpeedDialRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Surface(
-                modifier = Modifier.size(40.dp),
-                shape = CircleShape,
-                color = if (assigned) MaterialTheme.colorScheme.primaryContainer
+                modifier = Modifier.size(36.dp),
+                shape = RoundedCornerShape(10.dp),
+                color = if (assigned) MaterialTheme.colorScheme.primary
                     else MaterialTheme.colorScheme.surfaceContainerHigh,
-                contentColor = if (assigned) MaterialTheme.colorScheme.onPrimaryContainer
-                    else MaterialTheme.colorScheme.onSurfaceVariant
+                contentColor = if (assigned) MaterialTheme.colorScheme.onPrimary
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                border = if (assigned) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             ) {
                 SpeedDialKey(key)
             }

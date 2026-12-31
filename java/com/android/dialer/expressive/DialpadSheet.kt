@@ -20,10 +20,16 @@
 package com.android.dialer.expressive
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -131,10 +137,22 @@ private fun DialpadNumberField(
         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             if (onSipCall != null) {
                 val sipCallLabel = stringResource(R.string.sip_call)
-                FilledTonalIconButton(onClick = { onSipCall(input.text) }) {
-                    Text(stringResource(R.string.sip_dialpad_action),
-                        style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.semantics { contentDescription = sipCallLabel })
+                Surface(
+                    onClick = { onSipCall(input.text) },
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                ) {
+                    Text(
+                        stringResource(R.string.sip_dialpad_action).uppercase(),
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                            .semantics { contentDescription = sipCallLabel }
+                    )
                 }
             }
             InterceptPlatformTextInput(interceptor = { _, _ -> awaitCancellation() }) {
@@ -164,21 +182,24 @@ private fun DialpadBackspace(input: TextFieldValue, onInput: (TextFieldValue) ->
         onLongClick = { onInput(TextFieldValue("")) },
         onLongClickLabel = stringResource(R.string.expressive_clear_number),
         enabled = input.text.isNotEmpty(), highlightOnPress = true,
-        restingRadius = 52.dp, pressedRadius = 18.dp, modifier = modifier,
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer) {
+        restingRadius = 16.dp, pressedRadius = 13.dp, modifier = modifier,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = MaterialTheme.colorScheme.onSurface) {
         Symbol(DialerSymbol.Backspace, stringResource(R.string.expressive_backspace))
     }
 }
 
 @Composable
 private fun DialpadCallButton(digits: String, onCall: (String) -> Unit, modifier: Modifier) {
+    val dark = isSystemInDarkTheme()
+    val callBg = if (dark) Color(0xFF34C759) else Color(0xFF1B8A3E)
+    val callFg = if (dark) Color(0xFF08140C) else Color.White
     ExpressiveTile(onClick = { onCall(digits) }, enabled = digits.isNotBlank(),
-        restingRadius = 52.dp, pressedRadius = 20.dp, modifier = modifier,
-        color = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) {
-        Symbol(DialerSymbol.Phone)
-        Text(stringResource(R.string.expressive_call), Modifier.padding(start = 12.dp),
-            style = MaterialTheme.typography.titleLargeEmphasized)
+        restingRadius = 16.dp, pressedRadius = 13.dp, modifier = modifier,
+        color = callBg, contentColor = callFg) {
+        Symbol(DialerSymbol.Phone, modifier = Modifier.size(20.dp))
+        Text(stringResource(R.string.expressive_call), Modifier.padding(start = 10.dp),
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
     }
 }
 
@@ -195,22 +216,32 @@ private fun DialpadSuggestions(
             }
         }
     } else if (grouped) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.fillMaxWidth()) {
             matches.forEachIndexed { index, match ->
+                val first = index == 0
+                val last = index == matches.lastIndex
                 key(match.id, match.number) {
-                    Surface(onClick = { onCall(match.number) },
-                        shape = dialerGroupedShape(index == 0, index == matches.lastIndex),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+                    Surface(
+                        onClick = { onCall(match.number) },
+                        modifier = Modifier.commandGroupSlice(first, last, radiusDp = 14.dp),
+                        shape = RoundedCornerShape(
+                            topStart = if (first) 14.dp else 0.dp,
+                            topEnd = if (first) 14.dp else 0.dp,
+                            bottomStart = if (last) 14.dp else 0.dp,
+                            bottomEnd = if (last) 14.dp else 0.dp,
+                        ),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f)
+                    ) {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 14.dp, vertical = 8.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(match.name, style = MaterialTheme.typography.titleSmallEmphasized,
+                                Text(match.name, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                                     maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(match.number, style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr),
+                                Text(match.number, fontFamily = FontFamily.Monospace, fontSize = 11.5.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
-                            Symbol(DialerSymbol.Phone, modifier = Modifier.size(20.dp))
+                            Symbol(DialerSymbol.Phone, modifier = Modifier.size(18.dp))
                         }
                     }
                 }

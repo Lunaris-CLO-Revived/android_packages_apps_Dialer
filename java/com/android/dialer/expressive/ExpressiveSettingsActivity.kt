@@ -22,7 +22,11 @@ import android.os.Bundle
 import android.widget.LinearLayout
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -81,21 +85,29 @@ class ExpressiveSettingsActivity : FragmentActivity(), PreferenceFragmentCompat.
                     Surface(color = background) {
                         Column(Modifier.fillMaxWidth().windowInsetsPadding(
                             WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-                            .padding(horizontal = 20.dp)) {
-                            FilledTonalIconButton(onClick = { onBackPressedDispatcher.onBackPressed() },
-                                modifier = Modifier.padding(top = 8.dp)) {
-                                Symbol(DialerSymbol.Back, stringResource(R.string.expressive_back))
+                            .padding(horizontal = 16.dp)) {
+                            Surface(
+                                onClick = { onBackPressedDispatcher.onBackPressed() },
+                                shape = RoundedCornerShape(11.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                contentColor = MaterialTheme.colorScheme.onSurface,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                modifier = Modifier.padding(top = 8.dp).size(40.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Symbol(DialerSymbol.Back, stringResource(R.string.expressive_back), Modifier.size(20.dp))
+                                }
                             }
-                            val headingEffects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
-                            val headingSpatial = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
+                            val headingEffects = tween<Float>(durationMillis = 150)
+                            val headingSpatial = tween<IntOffset>(durationMillis = 180)
                             AnimatedContent(heading.toString(),
-                                modifier = Modifier.padding(start = 4.dp, top = 12.dp, bottom = 16.dp),
+                                modifier = Modifier.padding(start = 4.dp, top = 12.dp, bottom = 12.dp),
                                 transitionSpec = {
-                                    (fadeIn(headingEffects) + slideInVertically(headingSpatial) { it / 5 })
+                                    (fadeIn(headingEffects) + slideInVertically(headingSpatial) { it / 6 })
                                         .togetherWith(fadeOut(headingEffects))
                                 }, label = "settings heading") { title ->
                                 Text(title, Modifier.semantics { heading() },
-                                    style = MaterialTheme.typography.headlineLargeEmphasized)
+                                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold))
                             }
                         }
                     }

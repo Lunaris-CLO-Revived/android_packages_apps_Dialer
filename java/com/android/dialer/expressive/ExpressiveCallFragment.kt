@@ -238,10 +238,18 @@ open class ExpressiveCallFragment : Fragment(), InCallScreen, InCallButtonUi, Au
                                         Text(stringResource(R.string.expressive_work), Modifier.padding(start = 6.dp),
                                             style = MaterialTheme.typography.labelLarge)
                                     } else primaryCallState.connectionLabel()?.takeIf { it.isNotBlank() }?.let {
-                                        Surface(shape = CircleShape,
-                                            color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = .9f),
-                                            contentColor = MaterialTheme.colorScheme.onSurface) {
-                                            Text(it, Modifier.padding(horizontal = 14.dp, vertical = 8.dp), style = MaterialTheme.typography.labelMedium)
+                                        Surface(
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                            contentColor = MaterialTheme.colorScheme.onSurface,
+                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                        ) {
+                                            Text(
+                                                it.uppercase(),
+                                                Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
+                                            )
                                         }
                                     }
                                 }
@@ -563,15 +571,28 @@ open class ExpressiveCallFragment : Fragment(), InCallScreen, InCallButtonUi, Au
                 color = LocalContentColor.current.copy(alpha = .76f))
             return
         }
+        val dark = isSystemInDarkTheme()
         val colors = MaterialTheme.colorScheme
         val (pillContainer, pillContent) = when (primaryCallState.state()) {
-            DialerCallState.ACTIVE -> colors.secondaryContainer to colors.onSecondaryContainer
-            DialerCallState.DISCONNECTED, DialerCallState.DISCONNECTING -> colors.errorContainer to colors.onErrorContainer
+            DialerCallState.ACTIVE -> (if (dark) Color(0xFF0F3320) else Color(0xFFE1F4E6)) to (if (dark) Color(0xFF34C759) else Color(0xFF1B8A3E))
+            DialerCallState.DISCONNECTED, DialerCallState.DISCONNECTING -> colors.errorContainer to colors.error
             else -> colors.surfaceContainerHigh to colors.onSurfaceVariant
         }
-        Surface(shape = CircleShape, color = pillContainer, contentColor = pillContent) {
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(status, style = MaterialTheme.typography.labelLargeEmphasized.copy(fontFeatureSettings = "tnum"))
+        Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = pillContainer,
+            contentColor = pillContent,
+            border = BorderStroke(1.dp, colors.outlineVariant)
+        ) {
+            Row(Modifier.padding(horizontal = 12.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    status,
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum"
+                    )
+                )
             }
         }
     }

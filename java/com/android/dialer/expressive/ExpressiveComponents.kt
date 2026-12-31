@@ -24,20 +24,24 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import com.android.dialer.R
 import kotlinx.coroutines.delay
@@ -95,19 +99,49 @@ fun Symbol(symbol: DialerSymbol, description: String? = null, modifier: Modifier
     Icon(painterResource(symbol.drawableRes), description, modifier)
 }
 
-/** Connected surfaces use generous outer corners and a small gap at their shared edges. */
+/** Command grouped deck: 16.dp outer corners, flush 0.dp inner edges. */
 internal fun dialerGroupedShape(first: Boolean, last: Boolean) = RoundedCornerShape(
-    topStart = if (first) 24.dp else 6.dp,
-    topEnd = if (first) 24.dp else 6.dp,
-    bottomStart = if (last) 24.dp else 6.dp,
-    bottomEnd = if (last) 24.dp else 6.dp
+    topStart = if (first) 16.dp else 0.dp,
+    topEnd = if (first) 16.dp else 0.dp,
+    bottomStart = if (last) 16.dp else 0.dp,
+    bottomEnd = if (last) 16.dp else 0.dp
 )
 
 @Composable
+internal fun Modifier.commandGroupSlice(
+    first: Boolean,
+    last: Boolean,
+    radiusDp: Dp = 16.dp,
+): Modifier {
+    val stroke = MaterialTheme.colorScheme.outlineVariant
+    val shape = dialerGroupedShape(first, last)
+    return this
+        .clip(shape)
+        .drawBehind {
+            val s = 1.dp.toPx()
+            val half = s / 2f
+            val r = radiusDp.toPx()
+            drawLine(stroke, Offset(half, if (first) r else 0f), Offset(half, if (last) size.height - r else size.height), s)
+            drawLine(stroke, Offset(size.width - half, if (first) r else 0f), Offset(size.width - half, if (last) size.height - r else size.height), s)
+            if (first && !last) {
+                drawLine(stroke, Offset(r, half), Offset(size.width - r, half), s)
+            }
+            if (last && !first) {
+                drawLine(stroke, Offset(r, size.height - half), Offset(size.width - r, size.height - half), s)
+            }
+            if (!last) {
+                val inset = 14.dp.toPx()
+                drawLine(stroke, Offset(inset, size.height - half), Offset(size.width - inset, size.height - half), s)
+            }
+        }
+        .then(if (first && last) Modifier.border(1.dp, stroke, shape) else Modifier)
+}
+
+@Composable
 internal fun rememberAnimatedGroupedShape(first: Boolean, last: Boolean, expanded: Boolean): RoundedCornerShape {
-    val spec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
-    val top by animateDpAsState(if (first || expanded) 24.dp else 6.dp, spec, label = "group top")
-    val bottom by animateDpAsState(if (last || expanded) 24.dp else 6.dp, spec, label = "group bottom")
+    val spec = tween<Dp>(durationMillis = 180)
+    val top by animateDpAsState(if (first || expanded) 16.dp else 0.dp, spec, label = "group top")
+    val bottom by animateDpAsState(if (last || expanded) 16.dp else 0.dp, spec, label = "group bottom")
     return RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)
 }
 
@@ -130,19 +164,31 @@ internal fun ExpressiveStatusBadge(
     val colors = MaterialTheme.colorScheme
     val (container, foreground) = when {
         monochrome && tone != CallerBadgeTone.Error -> colors.surfaceContainerHigh to colors.onSurfaceVariant
-        tone == CallerBadgeTone.Error -> colors.errorContainer to colors.onErrorContainer
-        tone == CallerBadgeTone.Warning -> if (dark) Color(0xFF423000) to Color(0xFFFFD57E) else Color(0xFFFFEFC7) to Color(0xFF7A4900)
-        tone == CallerBadgeTone.Verified -> if (dark) Color(0xFF0F3821) to Color(0xFF8BE2AA) else Color(0xFFD6F5E1) to Color(0xFF0E5C2F)
+        tone == CallerBadgeTone.Error -> colors.errorContainer to colors.error
+        tone == CallerBadgeTone.Warning -> if (dark) Color(0xFF38290A) to Color(0xFFFBBF24) else Color(0xFFFFF3D6) to Color(0xFF9A6200)
+        tone == CallerBadgeTone.Verified -> if (dark) Color(0xFF0F3320) to Color(0xFF34C759) else Color(0xFFE1F4E6) to Color(0xFF1B8A3E)
         else -> colors.surfaceContainerHigh to colors.onSurfaceVariant
     }
-    Surface(modifier, shape = CircleShape, color = container, contentColor = foreground) {
+    Surface(
+        modifier,
+        shape = RoundedCornerShape(7.dp),
+        color = container,
+        contentColor = foreground,
+    ) {
         Row(
-            Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (icon != null) Symbol(icon, modifier = Modifier.size(14.dp))
-            Text(text, style = MaterialTheme.typography.labelSmallEmphasized, maxLines = 1)
+            if (icon != null) Symbol(icon, modifier = Modifier.size(12.dp))
+            Text(
+                text.uppercase(),
+                fontFamily = FontFamily.Monospace,
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.6.sp,
+                maxLines = 1,
+            )
         }
     }
 }
@@ -157,73 +203,62 @@ internal fun <T> ExpressiveChoiceGroup(
     scrollable: Boolean = false
 ) {
     val haptic = LocalHapticFeedback.current
-    val rowModifier = if (scrollable) modifier.horizontalScroll(rememberScrollState()) else modifier
-    Row(
-        rowModifier.selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
-        verticalAlignment = Alignment.CenterVertically
+    val colors = MaterialTheme.colorScheme
+    val containerModifier = if (scrollable) modifier.horizontalScroll(rememberScrollState()) else modifier
+    Surface(
+        modifier = containerModifier,
+        shape = RoundedCornerShape(11.dp),
+        color = colors.surfaceContainerLow,
+        border = BorderStroke(1.dp, colors.outlineVariant),
     ) {
-        values.forEachIndexed { index, value ->
-            val isSelected = value == selected
-            val first = index == 0
-            val last = index == values.lastIndex
-            val interaction = remember { MutableInteractionSource() }
-            val pressed by interaction.collectIsPressedAsState()
-            val spatial = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
-            val startRadius by animateDpAsState(if (pressed) 12.dp else if (first || isSelected) 22.dp else 6.dp, spatial, label = "choice start")
-            val endRadius by animateDpAsState(if (pressed) 12.dp else if (last || isSelected) 22.dp else 6.dp, spatial, label = "choice end")
-            val container by animateColorAsState(
-                if (isSelected) MaterialTheme.colorScheme.secondaryContainer
-                else MaterialTheme.colorScheme.surfaceContainerHigh,
-                MaterialTheme.motionScheme.fastEffectsSpec(), label = "choice bg"
-            )
-            val content by animateColorAsState(
-                if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer
-                else MaterialTheme.colorScheme.onSurfaceVariant,
-                MaterialTheme.motionScheme.fastEffectsSpec(), label = "choice fg"
-            )
-            Surface(
-                shape = RoundedCornerShape(
-                    topStart = startRadius,
-                    bottomStart = startRadius,
-                    topEnd = endRadius,
-                    bottomEnd = endRadius
-                ),
-                color = container,
-                contentColor = content
-            ) {
-                Row(
-                    Modifier
-                        .heightIn(min = 40.dp)
-                        .selectable(
-                            selected = isSelected,
-                            interactionSource = interaction,
-                            indication = LocalIndication.current,
-                            role = Role.RadioButton,
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onSelected(value)
-                            }
-                        )
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
+        Row(
+            Modifier.selectableGroup().padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            values.forEach { value ->
+                val isSelected = value == selected
+                val interaction = remember { MutableInteractionSource() }
+                val container by animateColorAsState(
+                    if (isSelected) colors.primary else Color.Transparent,
+                    tween(150),
+                    label = "choice bg"
+                )
+                val content by animateColorAsState(
+                    if (isSelected) colors.onPrimary else colors.onSurfaceVariant,
+                    tween(150),
+                    label = "choice fg"
+                )
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = container,
+                    contentColor = content
                 ) {
-                    AnimatedVisibility(
-                        visible = isSelected,
-                        enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()) +
-                            expandHorizontally(MaterialTheme.motionScheme.fastSpatialSpec()),
-                        exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
-                            shrinkHorizontally(MaterialTheme.motionScheme.fastSpatialSpec())
+                    Row(
+                        Modifier
+                            .heightIn(min = 34.dp)
+                            .selectable(
+                                selected = isSelected,
+                                interactionSource = interaction,
+                                indication = LocalIndication.current,
+                                role = Role.RadioButton,
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onSelected(value)
+                                }
+                            )
+                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Symbol(DialerSymbol.Check, modifier = Modifier.size(16.dp))
+                        Text(
+                            label(value),
+                            maxLines = 1,
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                            )
+                        )
                     }
-                    Text(
-                        label(value),
-                        maxLines = 1,
-                        style = if (isSelected) MaterialTheme.typography.labelLargeEmphasized
-                        else MaterialTheme.typography.labelLarge
-                    )
                 }
             }
         }
@@ -232,11 +267,16 @@ internal fun <T> ExpressiveChoiceGroup(
 
 @Composable
 internal fun DialerEmblem(symbol: DialerSymbol, modifier: Modifier = Modifier) {
-    Surface(modifier, shape = MaterialShapes.Cookie9Sided.toShape(),
-        color = MaterialTheme.colorScheme.tertiaryContainer,
-        contentColor = MaterialTheme.colorScheme.onTertiaryContainer) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        modifier,
+        shape = RoundedCornerShape(12.dp),
+        color = colors.surfaceContainerHigh,
+        contentColor = colors.onSurface,
+        border = BorderStroke(1.dp, colors.outlineVariant),
+    ) {
         Box(contentAlignment = Alignment.Center) {
-            Symbol(symbol, modifier = Modifier.fillMaxSize(.44f))
+            Symbol(symbol, modifier = Modifier.fillMaxSize(.46f))
         }
     }
 }
@@ -247,15 +287,16 @@ fun ExpressiveTile(
     enabled: Boolean = true, onLongClick: (() -> Unit)? = null,
     interactionSource: MutableInteractionSource? = null,
     highlightOnPress: Boolean = false, onLongClickLabel: String? = null,
-    restingRadius: Dp = 32.dp,
-    selectedRadius: Dp = 20.dp,
-    pressedRadius: Dp = 16.dp,
+    restingRadius: Dp = 14.dp,
+    selectedRadius: Dp = 14.dp,
+    pressedRadius: Dp = 12.dp,
     shadowElevation: Dp = 0.dp,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-    color: Color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-    contentColor: Color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+    color: Color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+    contentColor: Color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
     content: @Composable RowScope.() -> Unit
 ) {
+    val colors = MaterialTheme.colorScheme
     val interaction = interactionSource ?: remember { MutableInteractionSource() }
     val pressed by produceState(false, interaction, enabled) {
         value = false
@@ -264,7 +305,7 @@ fun ExpressiveTile(
                 when (event) {
                     is PressInteraction.Press -> value = true
                     is PressInteraction.Release -> {
-                        delay(120)
+                        delay(90)
                         value = false
                     }
                     is PressInteraction.Cancel -> value = false
@@ -272,19 +313,24 @@ fun ExpressiveTile(
             }
         }
     }
-    val scale by animateFloatAsState(if (pressed) .96f else 1f,
-        MaterialTheme.motionScheme.fastSpatialSpec(), label = "press")
+    val scale by animateFloatAsState(if (pressed) .96f else 1f, tween(110), label = "press")
     val radius by animateDpAsState(if (pressed) pressedRadius else if (selected) selectedRadius else restingRadius,
-        MaterialTheme.motionScheme.fastSpatialSpec(), label = "shape")
-    val background by animateColorAsState(if (pressed && highlightOnPress) MaterialTheme.colorScheme.primary else color,
-        MaterialTheme.motionScheme.fastEffectsSpec(), label = "tile color")
-    val foreground by animateColorAsState(if (pressed && highlightOnPress) MaterialTheme.colorScheme.onPrimary else contentColor,
-        MaterialTheme.motionScheme.fastEffectsSpec(), label = "tile content")
+        tween(110), label = "shape")
+    val background by animateColorAsState(if (pressed && highlightOnPress) colors.primary else color,
+        tween(120), label = "tile color")
+    val foreground by animateColorAsState(if (pressed && highlightOnPress) colors.onPrimary else contentColor,
+        tween(120), label = "tile content")
     val haptic = LocalHapticFeedback.current
-    Surface(modifier.graphicsLayer { scaleX = scale; scaleY = scale; alpha = if (enabled) 1f else .38f },
-        shape = RoundedCornerShape(radius), color = background, contentColor = foreground,
-        shadowElevation = shadowElevation) {
-        Row(Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 56.dp)
+    val useBorder = color == colors.surfaceContainerHigh || color == colors.surfaceContainerLow
+    Surface(
+        modifier.graphicsLayer { scaleX = scale; scaleY = scale; alpha = if (enabled) 1f else .42f },
+        shape = RoundedCornerShape(radius),
+        color = background,
+        contentColor = foreground,
+        border = if (useBorder && !selected) BorderStroke(1.dp, colors.outlineVariant) else null,
+        shadowElevation = shadowElevation,
+    ) {
+        Row(Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
             .combinedClickable(enabled = enabled, interactionSource = interaction,
                 indication = LocalIndication.current, role = Role.Button,
                 onLongClick = onLongClick, onLongClickLabel = onLongClickLabel, onClick = {
@@ -311,6 +357,7 @@ fun FloatingDialerBar(
     hiddenItems: Set<String> = emptySet(),
     modifier: Modifier = Modifier
 ) {
+    val colors = MaterialTheme.colorScheme
     val items = listOf(
         DialerNavItem(0, "recents", labels.getOrElse(0) { "" }, DialerSymbol.History),
         DialerNavItem(1, "speed_dial", labels.getOrElse(1) { "" }, DialerSymbol.Keypad),
@@ -321,47 +368,60 @@ fun FloatingDialerBar(
     val visibleItems = items.filter { it.key !in hiddenItems && it.index.toString() !in hiddenItems }
     val haptic = LocalHapticFeedback.current
     Surface(
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        tonalElevation = 2.dp,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .35f)),
+        shape = RoundedCornerShape(18.dp),
+        color = colors.surfaceContainerLow,
+        border = BorderStroke(1.dp, colors.outlineVariant),
         modifier = modifier
-            .widthIn(max = if (compact) 280.dp else 440.dp)
-            .animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())
+            .widthIn(max = if (compact) 288.dp else 440.dp)
+            .animateContentSize(tween(180))
     ) {
-        Row(Modifier.padding(5.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(2.dp),
-            verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.padding(5.dp).selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             visibleItems.forEach { navItem ->
                 val active = selected == navItem.index
                 val interaction = remember { MutableInteractionSource() }
                 val pressed by interaction.collectIsPressedAsState()
-                val scale by animateFloatAsState(if (pressed) .94f else 1f,
-                    MaterialTheme.motionScheme.fastSpatialSpec(), label = "nav press")
-                val radius by animateDpAsState(if (pressed) 16.dp else 28.dp,
-                    MaterialTheme.motionScheme.fastSpatialSpec(), label = "nav shape")
-                val weight by animateFloatAsState(if (active && !compact) 2.1f else 1f,
-                    MaterialTheme.motionScheme.defaultSpatialSpec(), label = "nav width")
-                val color by animateColorAsState(if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                    MaterialTheme.motionScheme.fastEffectsSpec(), label = "nav color")
-                Row(Modifier.weight(weight).heightIn(min = 50.dp).graphicsLayer { scaleX = scale; scaleY = scale }
-                    .clip(RoundedCornerShape(radius)).background(color)
-                    .selectable(active, interactionSource = interaction, indication = LocalIndication.current,
-                        role = Role.Tab, onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onSelect(navItem.index)
-                        }).semantics { contentDescription = navItem.label }
-                    .padding(horizontal = if (active && !compact) 8.dp else 4.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    CompositionLocalProvider(LocalContentColor provides if (active) MaterialTheme.colorScheme.onPrimaryContainer
-                        else MaterialTheme.colorScheme.onSurfaceVariant) {
-                        Symbol(navItem.icon, modifier = Modifier.size(22.dp))
-                        AnimatedVisibility(!compact && active,
-                            enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()) +
-                                expandHorizontally(MaterialTheme.motionScheme.defaultSpatialSpec()),
-                            exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
-                                shrinkHorizontally(MaterialTheme.motionScheme.fastSpatialSpec())) {
-                            Text(navItem.label, Modifier.padding(start = 6.dp).clearAndSetSemantics {}, maxLines = 1,
+                val scale by animateFloatAsState(if (pressed) .95f else 1f, tween(110), label = "nav press")
+                val weight by animateFloatAsState(if (active && !compact) 1.9f else 1f, tween(180), label = "nav width")
+                val bg by animateColorAsState(if (active) colors.primary else Color.Transparent, tween(150), label = "nav color")
+                val fg by animateColorAsState(if (active) colors.onPrimary else colors.onSurfaceVariant, tween(150), label = "nav fg")
+                Row(
+                    Modifier.weight(weight).heightIn(min = 48.dp)
+                        .graphicsLayer { scaleX = scale; scaleY = scale }
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(bg)
+                        .selectable(
+                            active,
+                            interactionSource = interaction,
+                            indication = LocalIndication.current,
+                            role = Role.Tab,
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onSelect(navItem.index)
+                            }
+                        )
+                        .semantics { contentDescription = navItem.label }
+                        .padding(horizontal = if (active && !compact) 8.dp else 4.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CompositionLocalProvider(LocalContentColor provides fg) {
+                        Symbol(navItem.icon, modifier = Modifier.size(20.dp))
+                        AnimatedVisibility(
+                            !compact && active,
+                            enter = fadeIn(tween(130)) + expandHorizontally(tween(160)),
+                            exit = fadeOut(tween(100)) + shrinkHorizontally(tween(130))
+                        ) {
+                            Text(
+                                navItem.label,
+                                Modifier.padding(start = 6.dp).clearAndSetSemantics {},
+                                maxLines = 1,
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                style = MaterialTheme.typography.labelLargeEmphasized)
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+                            )
                         }
                     }
                 }
@@ -373,12 +433,20 @@ fun FloatingDialerBar(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ExpressiveLoading(label: String) {
-    Column(Modifier.fillMaxWidth().padding(48.dp).semantics { liveRegion = LiveRegionMode.Polite },
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = .45f)) {
-            LoadingIndicator(Modifier.padding(12.dp).size(64.dp))
+    val colors = MaterialTheme.colorScheme
+    Column(
+        Modifier.fillMaxWidth().padding(48.dp).semantics { liveRegion = LiveRegionMode.Polite },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = colors.surfaceContainerLow,
+            border = BorderStroke(1.dp, colors.outlineVariant),
+        ) {
+            LoadingIndicator(Modifier.padding(12.dp).size(48.dp), color = colors.primary)
         }
-        Text(label, style = MaterialTheme.typography.bodyLarge)
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
     }
 }
 
@@ -386,19 +454,21 @@ fun ExpressiveLoading(label: String) {
 fun ContactAvatar(name: String, modifier: Modifier = Modifier, large: Boolean = false, number: String = "") {
     val photo = rememberCallerPhoto(number, if (large) 256 else 128)
     val colors = MaterialTheme.colorScheme
-    val (container, foreground) = when ((name.hashCode() and Int.MAX_VALUE) % 3) {
-        0 -> colors.primaryContainer to colors.onPrimaryContainer
-        1 -> colors.secondaryContainer to colors.onSecondaryContainer
-        else -> colors.tertiaryContainer to colors.onTertiaryContainer
-    }
-    Surface(modifier.size(if (large) 112.dp else 48.dp),
-        shape = RoundedCornerShape(if (large) 40.dp else 18.dp),
-        color = container, contentColor = foreground) {
+    val shape = RoundedCornerShape(if (large) 22.dp else 12.dp)
+    Surface(
+        modifier.size(if (large) 92.dp else 40.dp),
+        shape = shape,
+        color = colors.surfaceContainerHigh,
+        contentColor = colors.onSurface,
+        border = BorderStroke(1.dp, colors.outlineVariant),
+    ) {
         Box(contentAlignment = Alignment.Center) {
             if (photo != null) Image(photo, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            else Text(name.trim().firstOrNull()?.uppercase() ?: "?",
-                style = if (large) MaterialTheme.typography.displaySmallEmphasized
-                    else MaterialTheme.typography.titleLargeEmphasized)
+            else Text(
+                name.trim().firstOrNull()?.uppercase() ?: "?",
+                style = if (large) MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold)
+                else MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+            )
         }
     }
 }

@@ -1,0 +1,1200 @@
+/*
+ * Copyright (C) 2026 Lunaris AOSP
+ * Copyright (C) 2026 AxionOS
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.android.dialer.expressive
+
+import android.content.ContentResolver
+import android.content.Context
+import android.database.ContentObserver
+import android.graphics.BlendMode
+import android.graphics.Canvas
+import android.graphics.Color as AndroidColor
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PathMeasure
+import android.graphics.RectF
+import android.graphics.Region
+import android.graphics.RuntimeShader
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import android.view.WindowManager
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.LayoutDirection
+import java.util.function.Consumer
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.acos
+import kotlin.math.ceil
+import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+// Mirrors AxBackdropBlurTokens.AX_BACKDROP_BLUR_RADIUS_DP and ax_blur config_axBlurSurfaceAlpha.
+internal const val SYSTEM_BLUR_DEFAULT_RADIUS_DP = 34f
+internal const val SYSTEM_BLUR_SURFACE_ALPHA = 0.64f
+
+private const val KEY_DISABLE_WINDOW_BLURS = "disable_window_blurs"
+private const val KEY_TINT_ENABLED = "ax_blur_tint_override_enabled"
+private const val KEY_TINT_MODE = "ax_blur_tint_override_mode"
+private const val KEY_TINT_COLOR = "ax_blur_tint_override_color"
+private const val KEY_TINT_ALPHA = "ax_blur_tint_override_alpha"
+private const val KEY_RADIUS_ENABLED = "ax_blur_radius_override_enabled"
+private const val KEY_RADIUS_DP = "ax_blur_radius_override_dp"
+private const val KEY_RIM_ENABLED = "ax_blur_rim_enabled"
+private const val KEY_RIM_COLOR = "ax_blur_rim_color"
+private const val KEY_RIM_STRENGTH = "ax_blur_rim_strength"
+private const val KEY_RIM_TOP_ALPHA = "ax_blur_rim_top_alpha"
+private const val KEY_RIM_BOTTOM_ALPHA = "ax_blur_rim_bottom_alpha"
+private const val KEY_RIM_SIDE_ALPHA = "ax_blur_rim_side_alpha"
+private const val KEY_RIM_EDGE_WIDTH = "ax_blur_rim_edge_width"
+private const val KEY_RIM_GLOW_DEPTH = "ax_blur_rim_glow_depth"
+private const val KEY_RIM_GLOW_ALPHA = "ax_blur_rim_glow_alpha"
+private const val KEY_RIM_CORNER_WIDTH_SCALE = "ax_blur_rim_corner_width_scale"
+private const val KEY_RIM_CORNER_ALPHA_SCALE = "ax_blur_rim_corner_alpha_scale"
+private const val KEY_RIM_CORNER_TAPER_POWER = "ax_blur_rim_corner_taper_power"
+private const val KEY_RIM_STYLE = "ax_blur_rim_style"
+private const val KEY_RIM_LIGHT_ANGLE = "ax_blur_rim_light_angle"
+private const val KEY_RIM_LIGHT_INTENSITY = "ax_blur_rim_light_intensity"
+private const val KEY_RIM_OPPOSITE_INTENSITY = "ax_blur_rim_opposite_intensity"
+private const val KEY_RIM_LIGHT_ANGLE_RANGE = "ax_blur_rim_light_angle_range"
+private const val KEY_RIM_GLASS_EDGE_WIDTH = "ax_blur_rim_glass_edge_width"
+private const val KEY_RIM_GLASS_EDGE_POW = "ax_blur_rim_glass_edge_pow"
+private const val KEY_RIM_LIQUID_REFRACTION = "ax_blur_rim_liquid_refraction"
+private const val KEY_RIM_LIQUID_BEVEL_WIDTH = "ax_blur_rim_liquid_bevel_width"
+private const val KEY_RIM_LIQUID_CHROMA = "ax_blur_rim_liquid_chroma"
+
+private const val TINT_ACCENT = 0
+private const val TINT_SECONDARY = 1
+private const val TINT_CUSTOM = 2
+
+private const val RIM_STYLE_CLASSIC = 0
+private const val RIM_STYLE_DIRECTIONAL_GLASS = 1
+private const val RIM_STYLE_LIQUID_GLASS = 2
+
+private const val DEFAULT_RIM_COLOR = 0xffffffff.toInt()
+private const val DEFAULT_RIM_STRENGTH = 88
+private const val DEFAULT_RIM_TOP_ALPHA = 24
+private const val DEFAULT_RIM_BOTTOM_ALPHA = 26
+private const val DEFAULT_RIM_SIDE_ALPHA = 14
+private const val DEFAULT_RIM_EDGE_WIDTH_TENTHS = 7
+private const val DEFAULT_RIM_GLOW_DEPTH_TENTHS = 110
+private const val DEFAULT_RIM_GLOW_ALPHA = 14
+private const val DEFAULT_RIM_CORNER_WIDTH_SCALE = 100
+private const val DEFAULT_RIM_CORNER_ALPHA_SCALE = 92
+private const val DEFAULT_RIM_CORNER_TAPER_POWER_TENTHS = 45
+private const val DEFAULT_RIM_STYLE = RIM_STYLE_CLASSIC
+private const val DEFAULT_RIM_LIGHT_ANGLE = 131
+private const val DEFAULT_RIM_LIGHT_INTENSITY = 95
+private const val DEFAULT_RIM_OPPOSITE_INTENSITY = 65
+private const val DEFAULT_RIM_LIGHT_ANGLE_RANGE = 68
+private const val DEFAULT_RIM_GLASS_EDGE_WIDTH_TENTHS = 60
+private const val DEFAULT_RIM_GLASS_EDGE_POW_TENTHS = 24
+private const val DEFAULT_RIM_LIQUID_REFRACTION = 60
+private const val DEFAULT_RIM_LIQUID_BEVEL_WIDTH_TENTHS = 140
+private const val DEFAULT_RIM_LIQUID_CHROMA = 12
+
+private val SYSTEM_BLUR_KEYS = arrayOf(
+    KEY_DISABLE_WINDOW_BLURS,
+    KEY_TINT_ENABLED,
+    KEY_TINT_MODE,
+    KEY_TINT_COLOR,
+    KEY_TINT_ALPHA,
+    KEY_RADIUS_ENABLED,
+    KEY_RADIUS_DP,
+    KEY_RIM_ENABLED,
+    KEY_RIM_COLOR,
+    KEY_RIM_STRENGTH,
+    KEY_RIM_TOP_ALPHA,
+    KEY_RIM_BOTTOM_ALPHA,
+    KEY_RIM_SIDE_ALPHA,
+    KEY_RIM_EDGE_WIDTH,
+    KEY_RIM_GLOW_DEPTH,
+    KEY_RIM_GLOW_ALPHA,
+    KEY_RIM_CORNER_WIDTH_SCALE,
+    KEY_RIM_CORNER_ALPHA_SCALE,
+    KEY_RIM_CORNER_TAPER_POWER,
+    KEY_RIM_STYLE,
+    KEY_RIM_LIGHT_ANGLE,
+    KEY_RIM_LIGHT_INTENSITY,
+    KEY_RIM_OPPOSITE_INTENSITY,
+    KEY_RIM_LIGHT_ANGLE_RANGE,
+    KEY_RIM_GLASS_EDGE_WIDTH,
+    KEY_RIM_GLASS_EDGE_POW,
+    KEY_RIM_LIQUID_REFRACTION,
+    KEY_RIM_LIQUID_BEVEL_WIDTH,
+    KEY_RIM_LIQUID_CHROMA,
+)
+
+@Immutable
+internal data class DialerSystemRim(
+    val enabled: Boolean = false,
+    val color: Int = DEFAULT_RIM_COLOR,
+    val strength: Float = DEFAULT_RIM_STRENGTH / 100f,
+    val topAlpha: Float = DEFAULT_RIM_TOP_ALPHA / 100f,
+    val bottomAlpha: Float = DEFAULT_RIM_BOTTOM_ALPHA / 100f,
+    val sideAlpha: Float = DEFAULT_RIM_SIDE_ALPHA / 100f,
+    val edgeWidthDp: Float = DEFAULT_RIM_EDGE_WIDTH_TENTHS / 10f,
+    val glowDepthDp: Float = DEFAULT_RIM_GLOW_DEPTH_TENTHS / 10f,
+    val glowAlpha: Float = DEFAULT_RIM_GLOW_ALPHA / 100f,
+    val cornerWidthScale: Float = DEFAULT_RIM_CORNER_WIDTH_SCALE / 100f,
+    val cornerAlphaScale: Float = DEFAULT_RIM_CORNER_ALPHA_SCALE / 100f,
+    val cornerTaperPower: Float = DEFAULT_RIM_CORNER_TAPER_POWER_TENTHS / 10f,
+    val style: Int = DEFAULT_RIM_STYLE,
+    val lightAngleDeg: Float = DEFAULT_RIM_LIGHT_ANGLE.toFloat(),
+    val lightIntensity: Float = DEFAULT_RIM_LIGHT_INTENSITY / 100f,
+    val oppositeLightIntensity: Float = DEFAULT_RIM_OPPOSITE_INTENSITY / 100f,
+    val lightAngleRange: Float = DEFAULT_RIM_LIGHT_ANGLE_RANGE / 100f,
+    val glassEdgeWidthDp: Float = DEFAULT_RIM_GLASS_EDGE_WIDTH_TENTHS / 10f,
+    val glassEdgePower: Float = DEFAULT_RIM_GLASS_EDGE_POW_TENTHS / 10f,
+    val liquidRefraction: Float = DEFAULT_RIM_LIQUID_REFRACTION / 100f,
+    val liquidBevelWidthDp: Float = DEFAULT_RIM_LIQUID_BEVEL_WIDTH_TENTHS / 10f,
+    val liquidChroma: Float = DEFAULT_RIM_LIQUID_CHROMA / 100f,
+) {
+    companion object {
+        val None = DialerSystemRim(enabled = false)
+    }
+}
+
+@Immutable
+internal data class DialerSystemBlurState(
+    val active: Boolean = false,
+    val tintEnabled: Boolean = false,
+    val tintMode: Int = TINT_ACCENT,
+    val tintColor: Int = 0,
+    val tintAlpha: Float = 0f,
+    val radiusEnabled: Boolean = false,
+    val radiusDp: Float = SYSTEM_BLUR_DEFAULT_RADIUS_DP,
+    val rim: DialerSystemRim = DialerSystemRim.None,
+) {
+    fun resolveTintColor(context: Context): Color {
+        val rgb = when (tintMode) {
+            TINT_CUSTOM -> tintColor
+            TINT_SECONDARY -> context.getColor(android.R.color.system_accent2_500) and 0x00ffffff
+            else -> context.getColor(android.R.color.system_accent1_500) and 0x00ffffff
+        }
+        return Color(rgb or (0xff shl 24)).copy(alpha = tintAlpha.coerceIn(0f, 1f))
+    }
+}
+
+internal val LocalDialerSystemBlur = staticCompositionLocalOf { DialerSystemBlurState() }
+
+private fun readPercent(resolver: ContentResolver, key: String, fallback: Int, minVal: Int = 0, maxVal: Int = 100): Float =
+    Settings.Global.getInt(resolver, key, fallback).coerceIn(minVal, maxVal) / 100f
+
+private fun readTenths(resolver: ContentResolver, key: String, fallback: Int, minVal: Int, maxVal: Int): Float =
+    Settings.Global.getInt(resolver, key, fallback).coerceIn(minVal, maxVal) / 10f
+
+private fun readSystemRim(resolver: ContentResolver): DialerSystemRim {
+    if (Settings.Global.getInt(resolver, KEY_RIM_ENABLED, 0) == 0) return DialerSystemRim.None
+    val style = Settings.Global.getInt(resolver, KEY_RIM_STYLE, DEFAULT_RIM_STYLE)
+        .coerceIn(RIM_STYLE_CLASSIC, RIM_STYLE_LIQUID_GLASS)
+    val rawAngle = Settings.Global.getInt(resolver, KEY_RIM_LIGHT_ANGLE, DEFAULT_RIM_LIGHT_ANGLE)
+    val lightAngleDeg = (((rawAngle % 360) + 360) % 360).toFloat()
+    return DialerSystemRim(
+        enabled = true,
+        color = Settings.Global.getInt(resolver, KEY_RIM_COLOR, DEFAULT_RIM_COLOR),
+        strength = readPercent(resolver, KEY_RIM_STRENGTH, DEFAULT_RIM_STRENGTH),
+        topAlpha = readPercent(resolver, KEY_RIM_TOP_ALPHA, DEFAULT_RIM_TOP_ALPHA),
+        bottomAlpha = readPercent(resolver, KEY_RIM_BOTTOM_ALPHA, DEFAULT_RIM_BOTTOM_ALPHA),
+        sideAlpha = readPercent(resolver, KEY_RIM_SIDE_ALPHA, DEFAULT_RIM_SIDE_ALPHA),
+        edgeWidthDp = readTenths(resolver, KEY_RIM_EDGE_WIDTH, DEFAULT_RIM_EDGE_WIDTH_TENTHS, 0, 200),
+        glowDepthDp = readTenths(resolver, KEY_RIM_GLOW_DEPTH, DEFAULT_RIM_GLOW_DEPTH_TENTHS, 0, 300),
+        glowAlpha = readPercent(resolver, KEY_RIM_GLOW_ALPHA, DEFAULT_RIM_GLOW_ALPHA),
+        cornerWidthScale = readPercent(resolver, KEY_RIM_CORNER_WIDTH_SCALE, DEFAULT_RIM_CORNER_WIDTH_SCALE),
+        cornerAlphaScale = readPercent(resolver, KEY_RIM_CORNER_ALPHA_SCALE, DEFAULT_RIM_CORNER_ALPHA_SCALE),
+        cornerTaperPower = readTenths(resolver, KEY_RIM_CORNER_TAPER_POWER, DEFAULT_RIM_CORNER_TAPER_POWER_TENTHS, 1, 80),
+        style = style,
+        lightAngleDeg = lightAngleDeg,
+        lightIntensity = readPercent(resolver, KEY_RIM_LIGHT_INTENSITY, DEFAULT_RIM_LIGHT_INTENSITY, 0, 250),
+        oppositeLightIntensity = readPercent(resolver, KEY_RIM_OPPOSITE_INTENSITY, DEFAULT_RIM_OPPOSITE_INTENSITY, 0, 250),
+        lightAngleRange = readPercent(resolver, KEY_RIM_LIGHT_ANGLE_RANGE, DEFAULT_RIM_LIGHT_ANGLE_RANGE, 15, 100),
+        glassEdgeWidthDp = readTenths(resolver, KEY_RIM_GLASS_EDGE_WIDTH, DEFAULT_RIM_GLASS_EDGE_WIDTH_TENTHS, 10, 240),
+        glassEdgePower = readTenths(resolver, KEY_RIM_GLASS_EDGE_POW, DEFAULT_RIM_GLASS_EDGE_POW_TENTHS, 5, 80),
+        liquidRefraction = readPercent(resolver, KEY_RIM_LIQUID_REFRACTION, DEFAULT_RIM_LIQUID_REFRACTION, 0, 200),
+        liquidBevelWidthDp = readTenths(resolver, KEY_RIM_LIQUID_BEVEL_WIDTH, DEFAULT_RIM_LIQUID_BEVEL_WIDTH_TENTHS, 20, 400),
+        liquidChroma = readPercent(resolver, KEY_RIM_LIQUID_CHROMA, DEFAULT_RIM_LIQUID_CHROMA),
+    )
+}
+
+private fun readDialerSystemBlurState(
+    resolver: ContentResolver,
+    crossWindowBlurEnabled: Boolean,
+): DialerSystemBlurState {
+    val windowBlursDisabled = Settings.Global.getInt(resolver, KEY_DISABLE_WINDOW_BLURS, 0) != 0
+    val active = crossWindowBlurEnabled && !windowBlursDisabled
+    val tintEnabled = Settings.Global.getInt(resolver, KEY_TINT_ENABLED, 0) != 0
+    val tintMode = if (tintEnabled) {
+        Settings.Global.getInt(resolver, KEY_TINT_MODE, TINT_ACCENT).coerceIn(TINT_ACCENT, TINT_CUSTOM)
+    } else {
+        TINT_ACCENT
+    }
+    val tintColor = if (tintEnabled && tintMode == TINT_CUSTOM) {
+        Settings.Global.getInt(resolver, KEY_TINT_COLOR, 0xff448aff.toInt()) and 0x00ffffff
+    } else {
+        0
+    }
+    val tintAlpha = if (tintEnabled) {
+        Settings.Global.getInt(resolver, KEY_TINT_ALPHA, 50).coerceIn(0, 100) / 100f
+    } else {
+        0f
+    }
+    val radiusEnabled = active && Settings.Global.getInt(resolver, KEY_RADIUS_ENABLED, 0) != 0
+    val rawRadiusDp = if (radiusEnabled) {
+        Settings.Global.getFloat(resolver, KEY_RADIUS_DP, SYSTEM_BLUR_DEFAULT_RADIUS_DP)
+    } else {
+        SYSTEM_BLUR_DEFAULT_RADIUS_DP
+    }
+    val radiusDp = if (rawRadiusDp.isFinite()) {
+        rawRadiusDp.coerceIn(0f, 60f)
+    } else {
+        SYSTEM_BLUR_DEFAULT_RADIUS_DP
+    }
+    return DialerSystemBlurState(
+        active = active,
+        tintEnabled = tintEnabled,
+        tintMode = tintMode,
+        tintColor = tintColor,
+        tintAlpha = tintAlpha,
+        radiusEnabled = radiusEnabled,
+        radiusDp = if (active) radiusDp else 0f,
+        rim = if (active) readSystemRim(resolver) else DialerSystemRim.None,
+    )
+}
+
+@Composable
+internal fun rememberDialerSystemBlurState(): DialerSystemBlurState {
+    val context = LocalContext.current
+    val resolver = context.contentResolver
+    val wm = remember(context) { context.getSystemService(WindowManager::class.java) }
+    var state by remember(resolver, wm) {
+        mutableStateOf(readDialerSystemBlurState(resolver, wm?.isCrossWindowBlurEnabled == true))
+    }
+    DisposableEffect(resolver, wm) {
+        val handler = Handler(Looper.getMainLooper())
+        val refresh = Runnable {
+            state = readDialerSystemBlurState(resolver, wm?.isCrossWindowBlurEnabled == true)
+        }
+        val blurListener = Consumer<Boolean> { enabled ->
+            state = readDialerSystemBlurState(resolver, enabled)
+        }
+        val observer = object : ContentObserver(handler) {
+            override fun onChange(selfChange: Boolean) {
+                handler.removeCallbacks(refresh)
+                handler.post(refresh)
+            }
+        }
+        wm?.addCrossWindowBlurEnabledListener(context.mainExecutor, blurListener)
+        for (key in SYSTEM_BLUR_KEYS) {
+            resolver.registerContentObserver(Settings.Global.getUriFor(key), false, observer)
+        }
+        state = readDialerSystemBlurState(resolver, wm?.isCrossWindowBlurEnabled == true)
+        onDispose {
+            handler.removeCallbacks(refresh)
+            resolver.unregisterContentObserver(observer)
+            wm?.removeCrossWindowBlurEnabledListener(blurListener)
+        }
+    }
+    return state
+}
+
+private class DialerOutlineCache {
+    var shape: Shape? = null
+    var size: Size = Size.Unspecified
+    var density: Float = 0f
+    var fontScale: Float = 0f
+    var direction: LayoutDirection? = null
+    var outline: Outline? = null
+}
+
+@Composable
+internal fun Modifier.dialerSystemRim(
+    shape: Shape,
+    rim: DialerSystemRim,
+): Modifier {
+    if (!rim.enabled || rim.strength == 0f || AndroidColor.alpha(rim.color) == 0) return this
+    val painter = remember { DialerRimPainter() }
+    val radii = remember { FloatArray(8) }
+    val cache = remember { DialerOutlineCache() }
+    return this.drawWithContent {
+        if (
+            cache.shape != shape ||
+            cache.size != size ||
+            cache.density != density ||
+            cache.fontScale != fontScale ||
+            cache.direction != layoutDirection
+        ) {
+            cache.outline = shape.createOutline(size, layoutDirection, this)
+            cache.shape = shape
+            cache.size = size
+            cache.density = density
+            cache.fontScale = fontScale
+            cache.direction = layoutDirection
+        }
+        drawIntoCanvas { canvas ->
+            when (val boundary = cache.outline) {
+                is Outline.Rounded -> {
+                    val rr = boundary.roundRect
+                    radii[0] = rr.topLeftCornerRadius.x
+                    radii[1] = rr.topLeftCornerRadius.y
+                    radii[2] = rr.topRightCornerRadius.x
+                    radii[3] = rr.topRightCornerRadius.y
+                    radii[4] = rr.bottomRightCornerRadius.x
+                    radii[5] = rr.bottomRightCornerRadius.y
+                    radii[6] = rr.bottomLeftCornerRadius.x
+                    radii[7] = rr.bottomLeftCornerRadius.y
+                    painter.draw(
+                        canvas.nativeCanvas,
+                        rim,
+                        density,
+                        rr.left,
+                        rr.top,
+                        rr.right,
+                        rr.bottom,
+                        cornerRadii = radii,
+                    )
+                }
+                is Outline.Rectangle -> {
+                    val rect = boundary.rect
+                    painter.draw(
+                        canvas.nativeCanvas,
+                        rim,
+                        density,
+                        rect.left,
+                        rect.top,
+                        rect.right,
+                        rect.bottom,
+                    )
+                }
+                is Outline.Generic -> {
+                    painter.draw(
+                        canvas.nativeCanvas,
+                        rim,
+                        density,
+                        0f,
+                        0f,
+                        size.width,
+                        size.height,
+                        clipPath = boundary.path.asAndroidPath(),
+                    )
+                }
+                null -> Unit
+            }
+        }
+        drawContent()
+    }
+}
+
+/**
+ * Exact system rim geometry and AGSL shader painter ported from
+ * axion-sdk/ax_blur/src/com/android/axion/blur/ui/view/AxBlurRimPainter.kt
+ * so Dialer stays on sdk_version: "system_current" without hidden API links.
+ */
+private class DialerRimPainter {
+    private val outline = Path()
+    private val rect = RectF()
+    private val paint = Paint().apply { color = AndroidColor.WHITE }
+    private val layerPaint = Paint()
+    private val shaderPaint = Paint()
+    private var cachedStyle: DialerSystemRim? = null
+    private var cachedDensity = 0f
+    private var cachedRadii: FloatArray? = null
+    private var cachedRadius = 0f
+    private var cachedPath: Path? = null
+    private var cachedPathGeneration = -1
+    private var meshes = emptyList<Mesh>()
+
+    fun draw(
+        canvas: Canvas,
+        style: DialerSystemRim,
+        density: Float,
+        left: Float,
+        top: Float,
+        right: Float,
+        bottom: Float,
+        cornerRadius: Float = 0f,
+        cornerRadii: FloatArray? = null,
+        clipPath: Path? = null,
+    ) {
+        if (!style.enabled || style.strength == 0f || AndroidColor.alpha(style.color) == 0) return
+        if (
+            !density.isFinite() ||
+            density <= 0f ||
+            !left.isFinite() ||
+            !top.isFinite() ||
+            !right.isFinite() ||
+            !bottom.isFinite() ||
+            right <= left ||
+            bottom <= top
+        ) return
+        val radii = cornerRadii?.takeIf { it.size >= 8 }
+        val radius = if (cornerRadius.isFinite()) cornerRadius.coerceAtLeast(0f) else 0f
+        if (
+            (style.style == RIM_STYLE_DIRECTIONAL_GLASS || style.style == RIM_STYLE_LIQUID_GLASS) &&
+            clipPath == null &&
+            canvas.isHardwareAccelerated &&
+            drawDirectionalGlass(canvas, style, density, left, top, right, bottom, radius, radii)
+        ) {
+            if (meshes.isNotEmpty()) {
+                meshes = emptyList()
+                cachedStyle = null
+            }
+            return
+        }
+        val originX = if (clipPath == null) left else 0f
+        val originY = if (clipPath == null) top else 0f
+        val localLeft = left - originX
+        val localTop = top - originY
+        val localRight = right - originX
+        val localBottom = bottom - originY
+        if (
+            cachedStyle != style ||
+            cachedDensity != density ||
+            rect.left != localLeft ||
+            rect.top != localTop ||
+            rect.right != localRight ||
+            rect.bottom != localBottom ||
+            cachedRadius != radius ||
+            !sameRadii(radii) ||
+            cachedPath !== clipPath ||
+            cachedPathGeneration != (clipPath?.generationId ?: -1)
+        ) {
+            rect.set(localLeft, localTop, localRight, localBottom)
+            outline.rewind()
+            when {
+                clipPath != null -> outline.set(clipPath)
+                radii != null -> outline.addRoundRect(rect, radii, Path.Direction.CW)
+                radius > 0f -> outline.addRoundRect(rect, radius, radius, Path.Direction.CW)
+                else -> outline.addRect(rect, Path.Direction.CW)
+            }
+            meshes = buildMeshes(style, density, clipPath != null)
+            cachedStyle = style
+            cachedDensity = density
+            cachedRadius = radius
+            cachedRadii = radii?.copyOfRange(0, 8)
+            cachedPath = clipPath
+            cachedPathGeneration = clipPath?.generationId ?: -1
+        }
+        if (meshes.isEmpty()) return
+        val save = canvas.save()
+        try {
+            if (originX != 0f || originY != 0f) canvas.translate(originX, originY)
+            canvas.clipRect(rect)
+            canvas.clipPath(outline)
+            for (mesh in meshes) {
+                if (mesh.layerAlpha == 0f) continue
+                val layer = if (mesh.layerAlpha >= 0f) {
+                    layerPaint.alpha = mesh.layerAlpha.roundToInt().coerceIn(0, 255)
+                    paint.alpha = 255
+                    canvas.saveLayer(rect, layerPaint)
+                } else {
+                    paint.alpha = 255
+                    0
+                }
+                canvas.drawVertices(
+                    Canvas.VertexMode.TRIANGLES,
+                    mesh.vertices.size,
+                    mesh.vertices,
+                    0,
+                    null,
+                    0,
+                    mesh.colors,
+                    0,
+                    mesh.indices,
+                    0,
+                    mesh.indices.size,
+                    paint,
+                )
+                if (layer != 0) canvas.restoreToCount(layer)
+            }
+        } finally {
+            canvas.restoreToCount(save)
+        }
+    }
+
+    private fun drawDirectionalGlass(
+        canvas: Canvas,
+        style: DialerSystemRim,
+        density: Float,
+        left: Float,
+        top: Float,
+        right: Float,
+        bottom: Float,
+        radius: Float,
+        radii: FloatArray?,
+    ): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
+        val isLiquid = style.style == RIM_STYLE_LIQUID_GLASS
+        val shader = (if (isLiquid) liquidHighlightShader.get() else directionalShader.get()) ?: return false
+        val tl = if (radii != null) (radii[0] + radii[1]) * 0.5f else radius
+        val tr = if (radii != null) (radii[2] + radii[3]) * 0.5f else radius
+        val br = if (radii != null) (radii[4] + radii[5]) * 0.5f else radius
+        val bl = if (radii != null) (radii[6] + radii[7]) * 0.5f else radius
+        val rad = Math.toRadians(style.lightAngleDeg.toDouble())
+        val dirX = cos(rad).toFloat()
+        val dirY = sin(rad).toFloat()
+        val edgePx = resolveDirectionalEdgePx(style, density)
+        val edgePow = resolveDirectionalEdgePow(style)
+        val totalAlpha = (AndroidColor.alpha(style.color) / 255f) * style.strength
+        if (totalAlpha <= 0f) return true
+
+        shader.setFloatUniform("uRect", left, top, right, bottom)
+        shader.setFloatUniform("uCornerRadii", tl, tr, br, bl)
+        shader.setFloatUniform(
+            "uRimColor",
+            AndroidColor.red(style.color) / 255f,
+            AndroidColor.green(style.color) / 255f,
+            AndroidColor.blue(style.color) / 255f,
+            1f,
+        )
+        if (isLiquid) {
+            val widthPx = resolveLiquidHighlightWidthDp(style) * density
+            shader.setFloatUniform("uAlpha", totalAlpha * LIQUID_HIGHLIGHT_ALPHA)
+            shader.setFloatUniform("uWidth", widthPx)
+            shader.setFloatUniform("uSoftness", widthPx * LIQUID_HIGHLIGHT_SOFTNESS)
+            shader.setFloatUniform("uLightDir", dirX, -dirY)
+            shader.setFloatUniform("uFalloff", (1.4f / max(0.05f, style.lightAngleRange)).coerceIn(1f, 8f))
+            shader.setFloatUniform("uLightIntensity", (style.lightIntensity / 1.8f).coerceIn(0f, 2f))
+            shader.setFloatUniform("uOppositeIntensity", (style.oppositeLightIntensity / 1.8f).coerceIn(0f, 2f))
+            shader.setFloatUniform("uChromaStrength", style.liquidChroma.coerceIn(0f, 1f))
+        } else {
+            shader.setFloatUniform("uAlpha", totalAlpha)
+            shader.setFloatUniform("uShapeEdgePx", edgePx)
+            shader.setFloatUniform("uShapeEdgePow", edgePow)
+            shader.setFloatUniform("uDirectionalLightDirection", dirX, dirY, DIRECTIONAL_LIGHT_Z)
+            shader.setFloatUniform("uDirectionalLightIntensity", max(0f, style.lightIntensity))
+            shader.setFloatUniform("uDirectionalLightOppositeIntensity", max(0f, style.oppositeLightIntensity))
+            shader.setFloatUniform("uDirectionalLightAngleRange", max(0.05f, style.lightAngleRange))
+            shader.setFloatUniform("uChromaStrength", 0f)
+        }
+
+        shaderPaint.shader = shader
+        shaderPaint.blendMode = if (isLiquid) BlendMode.PLUS else null
+        shaderPaint.alpha = 255
+        val halfMin = min(right - left, bottom - top) * 0.5f
+        val edge = min(edgePx, halfMin)
+        val topBand = max(edge, min(max(tl, tr), halfMin))
+        val bottomBand = max(edge, min(max(bl, br), halfMin))
+        val innerTop = top + topBand
+        val innerBottom = bottom - bottomBand
+        if (innerTop >= innerBottom || left + edge >= right - edge) {
+            canvas.drawRect(left, top, right, bottom, shaderPaint)
+            return true
+        }
+        canvas.drawRect(left, top, right, innerTop, shaderPaint)
+        canvas.drawRect(left, innerBottom, right, bottom, shaderPaint)
+        canvas.drawRect(left, innerTop, left + edge, innerBottom, shaderPaint)
+        canvas.drawRect(right - edge, innerTop, right, innerBottom, shaderPaint)
+        return true
+    }
+
+    private fun sameRadii(radii: FloatArray?): Boolean {
+        val cached = cachedRadii ?: return radii == null
+        return radii != null && (0 until 8).all { cached[it] == radii[it] }
+    }
+
+    private fun buildMeshes(style: DialerSystemRim, density: Float, arbitraryOutline: Boolean): List<Mesh> {
+        val result = ArrayList<Mesh>()
+        val measure = PathMeasure(outline, true)
+        val position = FloatArray(2)
+        val tangent = FloatArray(2)
+        val maxDepth = min(rect.width(), rect.height()) * 0.45f
+        val filledRegion = if (!arbitraryOutline) null else Region().apply {
+            setPath(
+                outline,
+                Region(
+                    floor(rect.left).toInt(),
+                    floor(rect.top).toInt(),
+                    ceil(rect.right).toInt(),
+                    ceil(rect.bottom).toInt(),
+                ),
+            )
+        }
+        do {
+            val length = measure.length
+            if (!length.isFinite() || length <= 0f) continue
+            val count = ceil(length / 2f).toInt().coerceIn(16, 2048)
+            val points = FloatArray(count * 2)
+            val normals = FloatArray(count * 2)
+            for (i in 0 until count) {
+                measure.getPosTan(length * i / count, position, tangent)
+                points[i * 2] = position[0]
+                points[i * 2 + 1] = position[1]
+                normals[i * 2] = -tangent[1]
+                normals[i * 2 + 1] = tangent[0]
+            }
+            var inwardVotes = 0
+            if (filledRegion != null) {
+                for (i in 0 until count) {
+                    val x = points[i * 2]
+                    val y = points[i * 2 + 1]
+                    val nx = normals[i * 2]
+                    val ny = normals[i * 2 + 1]
+                    val forward = filledRegion.contains(floor(x + nx * 2f).toInt(), floor(y + ny * 2f).toInt())
+                    val backward = filledRegion.contains(floor(x - nx * 2f).toInt(), floor(y - ny * 2f).toInt())
+                    if (forward != backward) inwardVotes += if (forward) 1 else -1
+                }
+            }
+            var signedArea = 0f
+            for (i in 0 until count) {
+                val next = (i + 1) % count
+                signedArea += points[i * 2] * points[next * 2 + 1] - points[next * 2] * points[i * 2 + 1]
+            }
+            if (inwardVotes < 0 || (inwardVotes == 0 && signedArea < 0f)) {
+                for (i in normals.indices) normals[i] = -normals[i]
+            }
+            if (style.style == RIM_STYLE_DIRECTIONAL_GLASS || style.style == RIM_STYLE_LIQUID_GLASS) {
+                result += directionalFallbackMesh(
+                    points,
+                    normals,
+                    style,
+                    min(resolveDirectionalEdgePx(style, density), maxDepth),
+                )
+            } else {
+                if (style.glowDepthDp > 0f && style.glowAlpha > 0f) {
+                    result += mesh(
+                        points,
+                        normals,
+                        style,
+                        min(style.glowDepthDp * density, maxDepth),
+                        GLOW_DEPTHS,
+                        GLOW_ALPHAS,
+                        style.glowAlpha,
+                    )
+                }
+                if (style.edgeWidthDp > 0f) {
+                    result += mesh(
+                        points,
+                        normals,
+                        style,
+                        min(style.edgeWidthDp * density, maxDepth),
+                        EDGE_DEPTHS,
+                        EDGE_ALPHAS,
+                        1f,
+                    )
+                }
+            }
+        } while (measure.nextContour())
+        return result
+    }
+
+    private fun resolveLiquidHighlightWidthDp(style: DialerSystemRim): Float =
+        (style.glassEdgeWidthDp / 8f).coerceIn(0.5f, 3f)
+
+    private fun resolveDirectionalEdgePx(style: DialerSystemRim, density: Float): Float =
+        if (style.style == RIM_STYLE_LIQUID_GLASS) {
+            max(1.5f, resolveLiquidHighlightWidthDp(style) * (1f + LIQUID_HIGHLIGHT_SOFTNESS) * density + 1f)
+        } else {
+            max(1f, style.glassEdgeWidthDp * density)
+        }
+
+    private fun resolveDirectionalEdgePow(style: DialerSystemRim): Float =
+        if (style.style == RIM_STYLE_LIQUID_GLASS) {
+            max(1.2f, style.glassEdgePower * 1.15f)
+        } else {
+            max(0.5f, style.glassEdgePower)
+        }
+
+    private fun smoothstep(edge0: Float, edge1: Float, x: Float): Float {
+        val t = ((x - edge0) / (edge1 - edge0)).coerceIn(0f, 1f)
+        return t * t * (3f - 2f * t)
+    }
+
+    private fun curvedSdf1D(inset: Float, edge: Float, edgePow: Float): Float {
+        if (inset <= 0f) return -inset
+        if (inset >= edge) return -edge
+        val per = inset / edge
+        if (per >= 0.85f) return -edge
+        val k = sqrt(per.coerceIn(0f, 1f))
+        var t = 0.5f + 0.5f * k
+        t = t * t * t * (t * (t * 6f - 15f) + 10f)
+        val c = (t - 0.5f) * 2f
+        val curve = 1f - (1f - c).coerceAtLeast(0f).pow(edgePow)
+        return -curve * edge
+    }
+
+    private fun directionalFallbackMesh(
+        points: FloatArray,
+        normals: FloatArray,
+        style: DialerSystemRim,
+        depth: Float,
+    ): Mesh {
+        val count = points.size / 2
+        val depths = DIRECTIONAL_FALLBACK_DEPTHS
+        val vertices = FloatArray(count * depths.size * 2)
+        val colors = IntArray(count * depths.size)
+        val indices = ShortArray(count * (depths.size - 1) * 6)
+        val baseRgb = style.color and 0x00ffffff
+        val baseR = AndroidColor.red(style.color) / 255f
+        val baseG = AndroidColor.green(style.color) / 255f
+        val baseB = AndroidColor.blue(style.color) / 255f
+        val rad = Math.toRadians(style.lightAngleDeg.toDouble())
+        val rawDirX = cos(rad).toFloat()
+        val rawDirY = sin(rad).toFloat()
+        val dirLen = sqrt(rawDirX * rawDirX + rawDirY * rawDirY + DIRECTIONAL_LIGHT_Z * DIRECTIONAL_LIGHT_Z)
+        val dirX = rawDirX / dirLen
+        val dirY = rawDirY / dirLen
+        val dirZ = DIRECTIONAL_LIGHT_Z / dirLen
+        val angleDenom = (PI * max(0.05f, style.lightAngleRange)).toFloat()
+        val baseAlpha = AndroidColor.alpha(style.color) * style.strength
+        val edgePow = resolveDirectionalEdgePow(style)
+        val chromaStrength = if (style.style == RIM_STYLE_LIQUID_GLASS) style.liquidChroma.coerceIn(0f, 1f) else 0f
+        val chromaMix = chromaStrength * 0.55f
+        val depthLimits = FloatArray(count) { depth }
+        for (i in 0 until count) {
+            val previous = (i + count - 1) % count
+            val next = (i + 1) % count
+            val dnx = normals[next * 2] - normals[previous * 2]
+            val dny = normals[next * 2 + 1] - normals[previous * 2 + 1]
+            val change = sqrt(dnx * dnx + dny * dny)
+            if (change > 0.0001f) {
+                val dx = points[next * 2] - points[previous * 2]
+                val dy = points[next * 2 + 1] - points[previous * 2 + 1]
+                val limit = sqrt(dx * dx + dy * dy) / change * 0.95f
+                if (depth > limit) depthLimits[i] = limit
+            }
+        }
+        val defaultEdge = max(1f, depth)
+        val defaultNxyMag = FloatArray(depths.size)
+        val defaultNz = FloatArray(depths.size)
+        val defaultOuterAa = FloatArray(depths.size)
+        for (level in depths.indices) {
+            val inset = depth * depths[level]
+            if (inset > 0f && inset < defaultEdge) {
+                val sOut = curvedSdf1D(inset - 1f, defaultEdge, edgePow)
+                val sIn = curvedSdf1D(inset + 1f, defaultEdge, edgePow)
+                val g = max(0f, (sOut - sIn) * 0.5f)
+                val invLen = 1f / sqrt(g * g + 1f)
+                defaultNxyMag[level] = g * invLen
+                defaultNz[level] = invLen
+                defaultOuterAa[level] = smoothstep(0f, 1.2f, inset)
+            }
+        }
+        for (i in 0 until count) {
+            val nx = normals[i * 2]
+            val ny = normals[i * 2 + 1]
+            val outX = -nx
+            val outY = ny
+            val limit = depthLimits[i]
+            val useDefault = limit == depth
+            val edge = if (useDefault) defaultEdge else max(1f, limit)
+            for (level in depths.indices) {
+                val vertex = level * count + i
+                val inset = limit * depths[level]
+                vertices[vertex * 2] = points[i * 2] + nx * inset
+                vertices[vertex * 2 + 1] = points[i * 2 + 1] + ny * inset
+                var rgb = baseRgb
+                val a = if (inset <= 0f || inset >= edge) {
+                    0
+                } else {
+                    val nXYMag: Float
+                    val lightNz: Float
+                    val outerAa: Float
+                    if (useDefault) {
+                        nXYMag = defaultNxyMag[level]
+                        lightNz = defaultNz[level]
+                        outerAa = defaultOuterAa[level]
+                    } else {
+                        val sOut = curvedSdf1D(inset - 1f, edge, edgePow)
+                        val sIn = curvedSdf1D(inset + 1f, edge, edgePow)
+                        val g = max(0f, (sOut - sIn) * 0.5f)
+                        val invLen = 1f / sqrt(g * g + 1f)
+                        nXYMag = g * invLen
+                        lightNz = invLen
+                        outerAa = smoothstep(0f, 1.2f, inset)
+                    }
+                    val lightNx = outX * nXYMag
+                    val lightNy = outY * nXYMag
+                    val l1 = directionalLightTerm(lightNx, lightNy, lightNz, dirX, dirY, dirZ, angleDenom, style.lightIntensity)
+                    val l2 = directionalLightTerm(lightNx, lightNy, lightNz, -dirX, -dirY, dirZ, angleDenom, style.oppositeLightIntensity)
+                    val combined = l1 + l2
+                    if (combined <= 0f) {
+                        0
+                    } else {
+                        val raw = (combined * 0.5f).pow(0.85f)
+                        val rimLight = raw / (raw + 0.85f)
+                        val alpha = (baseAlpha * rimLight * outerAa).roundToInt().coerceIn(0, 255)
+                        if (chromaStrength > 0.001f && alpha > 0) {
+                            val phase = (lightNx + lightNy) * 0.75f
+                            val r = (baseR * (1f + chromaMix * phase * 0.28f)).coerceIn(0f, 1f)
+                            val gCh = (baseG * (1f + chromaMix * (1f - abs(phase)) * 0.08f)).coerceIn(0f, 1f)
+                            val b = (baseB * (1f - chromaMix * phase * 0.28f)).coerceIn(0f, 1f)
+                            rgb = ((r * 255f).roundToInt() shl 16) or
+                                ((gCh * 255f).roundToInt() shl 8) or
+                                (b * 255f).roundToInt()
+                        }
+                        alpha
+                    }
+                }
+                colors[vertex] = rgb or (a shl 24)
+            }
+        }
+        var index = 0
+        for (level in 0 until depths.lastIndex) {
+            for (i in 0 until count) {
+                val next = (i + 1) % count
+                val outer = level * count + i
+                val outerNext = level * count + next
+                val inner = outer + count
+                val innerNext = outerNext + count
+                indices[index++] = outer.toShort()
+                indices[index++] = outerNext.toShort()
+                indices[index++] = inner.toShort()
+                indices[index++] = inner.toShort()
+                indices[index++] = outerNext.toShort()
+                indices[index++] = innerNext.toShort()
+            }
+        }
+        return Mesh(vertices, colors, indices, -1f)
+    }
+
+    private fun directionalLightTerm(
+        nx: Float,
+        ny: Float,
+        nz: Float,
+        lx: Float,
+        ly: Float,
+        lz: Float,
+        angleDenom: Float,
+        intensity: Float,
+    ): Float {
+        if (intensity <= 0f) return 0f
+        val dot = (nx * lx + ny * ly + nz * lz).coerceIn(-1f, 1f)
+        if (dot <= 0f) return 0f
+        val angle = acos(dot)
+        val angleFactor = max(0f, 1f - angle / angleDenom)
+        return dot * intensity * angleFactor
+    }
+
+    private fun mesh(
+        points: FloatArray,
+        normals: FloatArray,
+        style: DialerSystemRim,
+        depth: Float,
+        depths: FloatArray,
+        alphas: FloatArray,
+        opacity: Float,
+    ): Mesh {
+        val count = points.size / 2
+        val vertices = FloatArray(count * depths.size * 2)
+        val colors = IntArray(count * depths.size)
+        val indices = ShortArray(count * (depths.size - 1) * 6)
+        val rgb = style.color and 0x00ffffff
+        val depthLimits = FloatArray(count) { depth }
+        var needsLayer = false
+        for (i in 0 until count) {
+            val previous = (i + count - 1) % count
+            val next = (i + 1) % count
+            val nx = normals[next * 2] - normals[previous * 2]
+            val ny = normals[next * 2 + 1] - normals[previous * 2 + 1]
+            val change = sqrt(nx * nx + ny * ny)
+            if (change > 0.0001f) {
+                val dx = points[next * 2] - points[previous * 2]
+                val dy = points[next * 2 + 1] - points[previous * 2 + 1]
+                val limit = sqrt(dx * dx + dy * dy) / change * 0.95f
+                if (depth > limit) {
+                    depthLimits[i] = limit
+                    needsLayer = true
+                }
+            }
+        }
+        val maxAlpha = AndroidColor.alpha(style.color) *
+            style.strength *
+            maxOf(style.topAlpha, style.bottomAlpha, style.sideAlpha) *
+            opacity
+        val normalization = if (needsLayer && maxAlpha > 0f) 255f / maxAlpha else 1f
+        for (i in 0 until count) {
+            val nx = normals[i * 2]
+            val ny = normals[i * 2 + 1]
+            val previous = (i + count - 1) % count
+            val next = (i + 1) % count
+            val normalDx = normals[next * 2] - normals[previous * 2]
+            val normalDy = normals[next * 2 + 1] - normals[previous * 2 + 1]
+            val normalChange = sqrt(normalDx * normalDx + normalDy * normalDy)
+            val curvature = (normalChange / 0.002f).coerceIn(0f, 1f)
+            val corner = (2f * abs(nx * ny)).coerceIn(0f, 1f).pow(style.cornerTaperPower) * curvature
+            val widthScale = 1f - corner * (1f - style.cornerWidthScale)
+            val alphaScale = 1f - corner * (1f - style.cornerAlphaScale)
+            val edgeAlpha = style.sideAlpha +
+                abs(ny) * ((if (ny >= 0f) style.topAlpha else style.bottomAlpha) - style.sideAlpha)
+            val peakAlpha = AndroidColor.alpha(style.color) *
+                style.strength *
+                edgeAlpha *
+                alphaScale *
+                opacity *
+                normalization
+            for (level in depths.indices) {
+                val vertex = level * count + i
+                val inset = depthLimits[i] * widthScale * depths[level]
+                vertices[vertex * 2] = points[i * 2] + nx * inset
+                vertices[vertex * 2 + 1] = points[i * 2 + 1] + ny * inset
+                colors[vertex] = rgb or ((peakAlpha * alphas[level]).roundToInt().coerceIn(0, 255) shl 24)
+            }
+        }
+        var index = 0
+        for (level in 0 until depths.lastIndex) {
+            for (i in 0 until count) {
+                val next = (i + 1) % count
+                val outer = level * count + i
+                val outerNext = level * count + next
+                val inner = outer + count
+                val innerNext = outerNext + count
+                indices[index++] = outer.toShort()
+                indices[index++] = outerNext.toShort()
+                indices[index++] = inner.toShort()
+                indices[index++] = inner.toShort()
+                indices[index++] = outerNext.toShort()
+                indices[index++] = innerNext.toShort()
+            }
+        }
+        return Mesh(vertices, colors, indices, if (needsLayer) maxAlpha else -1f)
+    }
+
+    private class Mesh(
+        val vertices: FloatArray,
+        val colors: IntArray,
+        val indices: ShortArray,
+        val layerAlpha: Float,
+    )
+
+    companion object {
+        private val EDGE_DEPTHS = floatArrayOf(0f, 0.2f, 0.5f, 0.8f, 1f)
+        private val EDGE_ALPHAS = floatArrayOf(0f, 0.7f, 1f, 0.5f, 0f)
+        private val GLOW_DEPTHS = floatArrayOf(0f, 0.08f, 0.2f, 0.4f, 0.65f, 1f)
+        private val GLOW_ALPHAS = floatArrayOf(0f, 1f, 0.72f, 0.38f, 0.12f, 0f)
+        private val DIRECTIONAL_FALLBACK_DEPTHS = floatArrayOf(0f, 0.04f, 0.10f, 0.20f, 0.35f, 0.55f, 0.80f, 1f)
+        private const val DIRECTIONAL_LIGHT_Z = -0.05f
+
+        private const val LIQUID_HIGHLIGHT_ALPHA = 0.72f
+        private const val LIQUID_HIGHLIGHT_SOFTNESS = 0.6f
+
+        private val liquidHighlightShader = object : ThreadLocal<RuntimeShader?>() {
+            override fun initialValue(): RuntimeShader? =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    try {
+                        RuntimeShader(LIQUID_HIGHLIGHT_AGSL)
+                    } catch (_: RuntimeException) {
+                        null
+                    }
+                } else {
+                    null
+                }
+        }
+
+        private val directionalShader = object : ThreadLocal<RuntimeShader?>() {
+            override fun initialValue(): RuntimeShader? =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    try {
+                        RuntimeShader(DIRECTIONAL_GLASS_AGSL)
+                    } catch (_: RuntimeException) {
+                        null
+                    }
+                } else {
+                    null
+                }
+        }
+
+        private const val LIQUID_HIGHLIGHT_AGSL =
+            """
+            uniform float4 uRect;
+            uniform float4 uCornerRadii;
+            uniform float4 uRimColor;
+            uniform float uAlpha;
+            uniform float uWidth;
+            uniform float uSoftness;
+            uniform float2 uLightDir;
+            uniform float uFalloff;
+            uniform float uLightIntensity;
+            uniform float uOppositeIntensity;
+            uniform float uChromaStrength;
+
+            half4 main(float2 xy) {
+                float2 hs = (uRect.zw - uRect.xy) * 0.5;
+                float2 c = xy - uRect.xy - hs;
+                float minHalf = max(min(hs.x, hs.y), 0.0);
+                if (minHalf <= 0.5) return half4(0.0);
+                float r = c.y < 0.0 ? (c.x < 0.0 ? uCornerRadii.x : uCornerRadii.y)
+                                    : (c.x < 0.0 ? uCornerRadii.w : uCornerRadii.z);
+                r = clamp(r, 0.0, minHalf);
+                float2 k = abs(c) - hs + r;
+                float sd = length(max(k, 0.0)) + min(max(k.x, k.y), 0.0) - r;
+                float band = clamp(0.5 - sd, 0.0, 1.0)
+                        * (1.0 - smoothstep(uWidth, uWidth + uSoftness, -sd));
+                if (band <= 0.0) return half4(0.0);
+                float2 q = abs(c) - hs + min(r * 1.5, minHalf);
+                float2 n = (q.x >= 0.0 || q.y >= 0.0)
+                        ? normalize(max(q, 0.0) + 0.0001)
+                        : (q.x >= q.y ? float2(1.0, 0.0) : float2(0.0, 1.0));
+                n *= float2(c.x < 0.0 ? -1.0 : 1.0, c.y < 0.0 ? -1.0 : 1.0);
+                float d = dot(n, uLightDir);
+                float lit = uLightIntensity * pow(max(d, 0.0), uFalloff)
+                        + uOppositeIntensity * pow(max(-d, 0.0), uFalloff);
+                half a = half(clamp(lit * band * uAlpha, 0.0, 1.0));
+                half3 rgb = half3(uRimColor.rgb);
+                if (uChromaStrength > 0.001) {
+                    half phase = half(n.x * 0.75 - n.y * 0.75);
+                    half3 prism = half3(half(1.0) + phase * half(0.28),
+                            half(1.0) + (half(1.0) - abs(phase)) * half(0.08),
+                            half(1.0) - phase * half(0.28));
+                    rgb = clamp(mix(rgb, rgb * prism, half(uChromaStrength) * half(0.55)),
+                            half3(0.0), half3(1.0));
+                }
+                return half4(rgb * a, a);
+            }
+            """
+
+        private const val DIRECTIONAL_GLASS_AGSL =
+            """
+            uniform float4 uRect;
+            uniform float4 uCornerRadii;
+            uniform float4 uRimColor;
+            uniform float uAlpha;
+            uniform float uShapeEdgePx;
+            uniform float uShapeEdgePow;
+            uniform float3 uDirectionalLightDirection;
+            uniform float uDirectionalLightIntensity;
+            uniform float uDirectionalLightOppositeIntensity;
+            uniform float uDirectionalLightAngleRange;
+            uniform float uChromaStrength;
+
+            float smooth5Map(float t) {
+                t = mix(0.5, 1.0, t);
+                t = clamp(t, 0.0, 1.0);
+                t = t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
+                return (t - 0.5) * 2.0;
+            }
+
+            float smooth5_vertical(float x, float k) {
+                float t = pow(clamp(x, 0.0, 1.0), k);
+                return smooth5Map(t);
+            }
+
+            float curve(float x, float powRatio) {
+                if (x >= 0.85) return 1.0;
+                float c = smooth5_vertical(clamp(x, 0.0, 1.0), 0.5);
+                return 1.0 - pow(1.0 - c, powRatio);
+            }
+
+            float box(float2 p, float2 b, float r) {
+                float2 d = abs(p) - b + r;
+                return min(max(d.x, d.y), 0.0) + length(max(d, 0.0)) - r;
+            }
+
+            float rawSdf(float2 p, float2 b) {
+                float r = (p.y < 0.0)
+                    ? ((p.x < 0.0) ? uCornerRadii.x : uCornerRadii.y)
+                    : ((p.x < 0.0) ? uCornerRadii.w : uCornerRadii.z);
+                r = clamp(r, 0.0, min(b.x, b.y));
+                return box(p, b, r);
+            }
+
+            half curvedSdf(float2 p, float2 b, float edge, float edgePow) {
+                float d = rawSdf(p, b);
+                if (d < -edge) {
+                    d = -edge;
+                } else if (d < 0.0) {
+                    float per = -d / edge;
+                    d = -curve(per, edgePow) * edge;
+                }
+                return half(d);
+            }
+
+            half3 calculateNormal(float2 pos, float2 halfSize, float edge, float edgePow) {
+                float eps = 1.0;
+                half rightSdf = curvedSdf(pos + float2(eps, 0.0), halfSize, edge, edgePow);
+                half leftSdf = curvedSdf(pos - float2(eps, 0.0), halfSize, edge, edgePow);
+                half topSdf = curvedSdf(pos + float2(0.0, eps), halfSize, edge, edgePow);
+                half bottomSdf = curvedSdf(pos - float2(0.0, eps), halfSize, edge, edgePow);
+                half2 xyGradient = half2((rightSdf - leftSdf) * half(0.5),
+                        (topSdf - bottomSdf) * half(0.5));
+                return normalize(half3(xyGradient, half(1.0)));
+            }
+
+            half calculateLighting(half3 normal, half3 lightDirection, half intensity) {
+                half3 normalizedLightDir = normalize(lightDirection);
+                half dotProduct = dot(normal, normalizedLightDir);
+                half reflectionAngle = acos(clamp(dotProduct, half(-1.0), half(1.0)));
+                half angleRange = max(half(0.05), half(uDirectionalLightAngleRange));
+                half angleFactor = half(1.0) - (reflectionAngle / (half(3.1415926) * angleRange));
+                half adjustedIntensity = max(intensity * angleFactor, half(0.0));
+                return max(dotProduct, half(0.0)) * adjustedIntensity;
+            }
+
+            half4 main(float2 xy) {
+                float2 size = uRect.zw - uRect.xy;
+                if (size.x <= 0.0 || size.y <= 0.0) return half4(0.0);
+                float2 halfSize = size * 0.5;
+                float2 pos = (xy - uRect.xy) - halfSize;
+                float edge = clamp(uShapeEdgePx, 1.0, min(halfSize.x, halfSize.y));
+                float rawD = rawSdf(pos, halfSize);
+                if (rawD >= 0.0 || rawD <= -edge) return half4(0.0);
+                half d = curvedSdf(pos, halfSize, edge, uShapeEdgePow);
+                half sdf = -d / half(edge);
+                if (sdf <= half(0.0) || (half(1.0) - sdf) <= half(0.0001)) return half4(0.0);
+                half3 n = calculateNormal(pos, halfSize, edge, uShapeEdgePow);
+                half2 nlmXY = n.xy;
+                half3 lightNormal = half3(nlmXY.x, -nlmXY.y,
+                        max(half(0.0), sqrt(max(half(0.0), half(1.0) - dot(nlmXY, nlmXY)))));
+                half3 lightDir = half3(uDirectionalLightDirection);
+                half lighting1 = calculateLighting(lightNormal, lightDir,
+                        half(uDirectionalLightIntensity));
+                half lighting2 = calculateLighting(lightNormal,
+                        lightDir * half3(-1.0, -1.0, 1.0),
+                        half(uDirectionalLightOppositeIntensity));
+                half combined = max(lighting1 + lighting2, half(0.0));
+                half rawLight = pow(combined * half(0.5), half(0.85));
+                half rimLight = rawLight / (rawLight + half(0.85));
+                half outerAa = smoothstep(half(0.0), half(1.2), half(-rawD));
+                half outAlpha = clamp(rimLight * outerAa * half(uRimColor.a) * half(uAlpha),
+                        half(0.0), half(1.0));
+                half3 rimRgb = half3(uRimColor.rgb);
+                if (uChromaStrength > 0.001) {
+                    half phase = nlmXY.x * half(0.75) - nlmXY.y * half(0.75);
+                    half3 prism = half3(half(1.0) + phase * half(0.28),
+                            half(1.0) + (half(1.0) - abs(phase)) * half(0.08),
+                            half(1.0) - phase * half(0.28));
+                    rimRgb = clamp(mix(rimRgb, rimRgb * prism,
+                            half(uChromaStrength) * half(0.55)), half3(0.0), half3(1.0));
+                }
+                return half4(rimRgb * outAlpha, outAlpha);
+            }
+            """
+    }
+}

@@ -22,19 +22,10 @@ import androidx.annotation.NonNull;
 import com.android.dialer.R;
 
 public final class CallerPhotoFallbacks {
-  private static final int[] PHOTOS = {
-    R.drawable.caller_fallback_img1,
-    R.drawable.caller_fallback_img2,
-    R.drawable.caller_fallback_img4,
-    R.drawable.caller_fallback_img5,
-    R.drawable.caller_fallback_img6,
-    R.drawable.caller_fallback_img7,
-  };
-
   private CallerPhotoFallbacks() {}
 
   @DrawableRes
   public static int forCall(@NonNull String uniqueCallId) {
-    return PHOTOS[Math.floorMod(uniqueCallId.hashCode(), PHOTOS.length)];
+    return R.drawable.caller_fallback_img1;
   }
 }

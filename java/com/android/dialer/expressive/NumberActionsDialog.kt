@@ -201,8 +201,10 @@ internal fun NumberActionsDialog(
                     onClick = onFavorite
                 )
             }
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.fillMaxWidth()) {
                 secondaryActions.forEachIndexed { index, item ->
+                    val first = index == 0
+                    val last = index == secondaryActions.lastIndex
                     val contentColor = when {
                         !item.enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = .38f)
                         item.destructive -> MaterialTheme.colorScheme.error
@@ -211,14 +213,15 @@ internal fun NumberActionsDialog(
                     Surface(
                         onClick = item.onClick,
                         enabled = item.enabled,
-                        shape = dialerGroupedShape(index == 0, index == secondaryActions.lastIndex),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier.commandGroupSlice(first, last),
+                        shape = dialerGroupedShape(first, last),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.65f),
                         contentColor = contentColor
                     ) {
                         Row(
-                            Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(horizontal = 18.dp, vertical = 14.dp),
+                            Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Symbol(item.icon, modifier = Modifier.size(20.dp))
                             Text(
@@ -293,10 +296,10 @@ private fun QuickNumberAction(
         onClick = onClick,
         modifier = modifier,
         selected = selected,
-        restingRadius = 24.dp,
-        selectedRadius = 18.dp,
-        pressedRadius = 14.dp,
-        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 12.dp),
+        restingRadius = 12.dp,
+        selectedRadius = 12.dp,
+        pressedRadius = 10.dp,
+        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 11.dp),
         color = container,
         contentColor = foreground
     ) {

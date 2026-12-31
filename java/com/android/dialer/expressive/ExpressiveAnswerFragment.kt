@@ -22,7 +22,8 @@ import android.content.SharedPreferences
 import android.os.Bundle
 import android.view.View
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.semantics.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -155,13 +156,14 @@ class ExpressiveAnswerFragment : ExpressiveCallFragment(), AnswerScreen {
                     FilledTonalButton(
                         onClick = ::openResponses,
                         enabled = actionsEnabled,
-                        modifier = Modifier.height(48.dp),
-                        shape = CircleShape,
+                        modifier = Modifier.height(44.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         colors = ButtonDefaults.filledTonalButtonColors(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                             contentColor = MaterialTheme.colorScheme.onSurface
                         ),
-                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp)
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
                     ) {
                         Symbol(DialerSymbol.Message, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
@@ -176,13 +178,14 @@ class ExpressiveAnswerFragment : ExpressiveCallFragment(), AnswerScreen {
                     FilledTonalButton(
                         onClick = ::answerAsVoicemail,
                         enabled = actionsEnabled,
-                        modifier = Modifier.height(48.dp),
-                        shape = CircleShape,
+                        modifier = Modifier.height(44.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         colors = ButtonDefaults.filledTonalButtonColors(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                             contentColor = MaterialTheme.colorScheme.onSurface
                         ),
-                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp)
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
                     ) {
                         Symbol(DialerSymbol.Voicemail, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
@@ -212,14 +215,17 @@ class ExpressiveAnswerFragment : ExpressiveCallFragment(), AnswerScreen {
                     Modifier.padding(bottom = 16.dp),
                     style = MaterialTheme.typography.headlineSmallEmphasized
                 )
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(Modifier.fillMaxWidth()) {
                     val canReply = answerScreenReady && !takingAction && hasIncomingCall()
                     responses.forEachIndexed { index, response ->
+                        val first = index == 0
+                        val last = index == responses.lastIndex
                         Surface(
                             onClick = { rejectWithResponse(response) },
                             enabled = canReply,
-                            shape = dialerGroupedShape(index == 0, index == responses.lastIndex),
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            modifier = Modifier.commandGroupSlice(first, last),
+                            shape = dialerGroupedShape(first, last),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.65f),
                             contentColor = MaterialTheme.colorScheme.onSurface
                         ) {
                             Row(

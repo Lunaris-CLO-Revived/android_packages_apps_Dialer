@@ -27,7 +27,10 @@ import android.view.*
 import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.Image
@@ -50,6 +53,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.preference.*
 import androidx.fragment.app.FragmentTransaction
@@ -79,7 +83,7 @@ abstract class ExpressivePreferenceFragment : PreferenceFragmentCompat() {
                         val entries = remember(revision, preferenceScreen) { flatten(preferenceScreen) }
                         Surface(Modifier.fillMaxSize()) {
                             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(
-                                start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp)) {
+                                start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp)) {
                                 itemsIndexed(entries) { index, pref ->
                                     if (pref is PreferenceCategory) SectionLabel(pref.title?.toString().orEmpty())
                                     else PreferenceRow(
@@ -152,41 +156,69 @@ private fun PreferenceRow(
     checked: Boolean?, symbol: DialerSymbol, icon: Drawable?, first: Boolean, last: Boolean, onClick: () -> Unit
 ) {
     val view = LocalView.current
-    Surface(modifier = Modifier.padding(bottom = if (last) 0.dp else 2.dp)
-        .animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()),
+    val dark = isSystemInDarkTheme()
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        modifier = Modifier.commandGroupSlice(first, last)
+            .animateContentSize(tween(180)),
         shape = dialerGroupedShape(first, last),
-        color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        color = colors.surfaceContainerLow
+    ) {
         Column {
-            Row(Modifier.fillMaxWidth().semantics {
-                if (checked != null) toggleableState = ToggleableState(checked)
-            }.clickable(enabled = enabled && selectable,
-                role = if (checked != null) Role.Switch else Role.Button, onClick = {
-                    view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
-                    onClick()
-                }).padding(20.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Surface(Modifier.size(44.dp), shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer) {
+            Row(
+                Modifier.fillMaxWidth().semantics {
+                    if (checked != null) toggleableState = ToggleableState(checked)
+                }.clickable(
+                    enabled = enabled && selectable,
+                    role = if (checked != null) Role.Switch else Role.Button,
+                    onClick = {
+                        view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                        onClick()
+                    }
+                ).heightIn(min = 58.dp).padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Surface(
+                    Modifier.size(34.dp),
+                    shape = RoundedCornerShape(9.dp),
+                    color = colors.surfaceContainerHigh,
+                    contentColor = colors.onSurface
+                ) {
                     Box(contentAlignment = Alignment.Center) {
                         val bitmap = remember(icon) { icon?.toBitmap(96, 96)?.asImageBitmap() }
-                        if (bitmap != null) Image(bitmap, null, Modifier.size(24.dp))
-                        else Symbol(symbol)
+                        if (bitmap != null) Image(bitmap, null, Modifier.size(20.dp))
+                        else Symbol(symbol, modifier = Modifier.size(18.dp))
                     }
                 }
                 Column(Modifier.weight(1f)) {
-                    if (title.isNotBlank()) Text(title, style = MaterialTheme.typography.titleMediumEmphasized,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else .38f))
+                    if (title.isNotBlank()) Text(
+                        title,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = colors.onSurface.copy(alpha = if (enabled) 1f else .42f)
+                    )
                     if (summary.isNotBlank()) {
-                        Text(summary, Modifier.padding(top = if (title.isNotBlank()) 4.dp else 0.dp),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 1f else .38f))
+                        Text(
+                            summary,
+                            Modifier.padding(top = if (title.isNotBlank()) 2.dp else 0.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurfaceVariant.copy(alpha = if (enabled) 1f else .42f)
+                        )
                     }
                 }
-                if (checked != null) Switch(checked, null, enabled = enabled,
-                    thumbContent = if (checked) {
-                        { Symbol(DialerSymbol.Check, modifier = Modifier.size(SwitchDefaults.IconSize)) }
-                    } else null)
+                if (checked != null) Switch(
+                    checked,
+                    null,
+                    enabled = enabled,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = colors.onPrimary,
+                        checkedTrackColor = colors.primary,
+                        checkedBorderColor = Color.Transparent,
+                        uncheckedThumbColor = if (dark) Color(0xFFA0A8BA) else Color(0xFF596170),
+                        uncheckedTrackColor = if (dark) Color(0xFF20232C) else Color(0xFFE7E9EF),
+                        uncheckedBorderColor = colors.outline,
+                    )
+                )
             }
         }
     }

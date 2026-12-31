@@ -26,7 +26,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
@@ -61,7 +61,7 @@ internal fun RecentCallCard(
     val currentDelete by rememberUpdatedState(onDelete)
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
-    val shape = rememberAnimatedGroupedShape(first, last, expanded)
+    val shape = dialerGroupedShape(first, last)
     val cardColor by animateColorAsState(
         if (expanded) MaterialTheme.colorScheme.surfaceContainer
         else MaterialTheme.colorScheme.surfaceContainerLow,
@@ -72,7 +72,7 @@ internal fun RecentCallCard(
     val expandedLabel = stringResource(if (expanded) R.string.expressive_collapse_calls else R.string.expressive_expand_calls)
     val deleteLabel = stringResource(R.string.expressive_delete_history)
     val actionsLabel = stringResource(R.string.expressive_number_actions)
-    BoxWithConstraints(modifier.fillMaxWidth().clip(shape)) {
+    BoxWithConstraints(modifier.fillMaxWidth().commandGroupSlice(first, last)) {
         val width = with(density) { maxWidth.toPx() }
         val threshold = with(density) { (maxWidth * .3f).coerceIn(72.dp, 112.dp).toPx() }
         val direction = swipeDirection(swipe.distance, threshold, positiveEnabled = call.callable)
@@ -198,36 +198,54 @@ internal fun RecentCallCard(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 if (call.callable) {
-                                    FilledTonalButton(
+                                    Surface(
                                         onClick = onHistory,
                                         enabled = !deleting,
-                                        shape = CircleShape,
-                                        modifier = Modifier.weight(1f),
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = colors.surfaceContainerHigh,
+                                        contentColor = colors.onSurface,
+                                        border = BorderStroke(1.dp, colors.outlineVariant),
+                                        modifier = Modifier.weight(1f)
                                     ) {
-                                        Symbol(DialerSymbol.History, modifier = Modifier.size(18.dp))
+                                        Row(
+                                            Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                            horizontalArrangement = Arrangement.Center,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Symbol(DialerSymbol.History, modifier = Modifier.size(16.dp))
+                                            Text(
+                                                stringResource(R.string.expressive_full_history),
+                                                Modifier.padding(start = 6.dp),
+                                                style = MaterialTheme.typography.labelLarge,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
+                                Surface(
+                                    onClick = onRecordings,
+                                    enabled = !deleting,
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = colors.surfaceContainerHigh,
+                                    contentColor = colors.onSurface,
+                                    border = BorderStroke(1.dp, colors.outlineVariant),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Row(
+                                        Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                        horizontalArrangement = Arrangement.Center,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Symbol(DialerSymbol.Record, modifier = Modifier.size(16.dp))
                                         Text(
-                                            stringResource(R.string.expressive_full_history),
+                                            stringResource(R.string.expressive_call_recordings),
                                             Modifier.padding(start = 6.dp),
+                                            style = MaterialTheme.typography.labelLarge,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                     }
-                                }
-                                FilledTonalButton(
-                                    onClick = onRecordings,
-                                    enabled = !deleting,
-                                    shape = CircleShape,
-                                    modifier = Modifier.weight(1f),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
-                                ) {
-                                    Symbol(DialerSymbol.Record, modifier = Modifier.size(18.dp))
-                                    Text(
-                                        stringResource(R.string.expressive_call_recordings),
-                                        Modifier.padding(start = 6.dp),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
                                 }
                             }
                         }

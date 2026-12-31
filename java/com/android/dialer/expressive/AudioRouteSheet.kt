@@ -51,22 +51,25 @@ internal fun AudioRouteSheet(state: CallAudioState, onDismiss: () -> Unit, onSel
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
             Text(stringResource(R.string.expressive_choose_audio), Modifier.padding(bottom = 16.dp),
                 style = MaterialTheme.typography.headlineSmallEmphasized)
-            Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.fillMaxWidth().selectableGroup()) {
                 routes.forEachIndexed { index, (route, icon, label) ->
                     val isSelected = state.route == route
+                    val first = index == 0
+                    val last = index == routes.lastIndex
                     val container by animateColorAsState(
-                        if (isSelected) MaterialTheme.colorScheme.primaryContainer
-                        else MaterialTheme.colorScheme.surfaceContainerLow,
+                        if (isSelected) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.65f),
                         MaterialTheme.motionScheme.fastEffectsSpec(), label = "audio bg"
                     )
                     val content by animateColorAsState(
-                        if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
+                        if (isSelected) MaterialTheme.colorScheme.onPrimary
                         else MaterialTheme.colorScheme.onSurface,
                         MaterialTheme.motionScheme.fastEffectsSpec(), label = "audio fg"
                     )
                     val interaction = remember { MutableInteractionSource() }
                     Surface(
-                        shape = dialerGroupedShape(index == 0, index == routes.lastIndex),
+                        modifier = Modifier.commandGroupSlice(first, last),
+                        shape = dialerGroupedShape(first, last),
                         color = container,
                         contentColor = content
                     ) {

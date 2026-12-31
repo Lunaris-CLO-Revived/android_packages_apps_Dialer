@@ -52,6 +52,8 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import com.android.dialer.R
@@ -123,15 +125,15 @@ fun DialerHome(
                 )
                 ExpressiveTile(
                     onClick = { onKeypad(true) },
-                    modifier = Modifier.size(60.dp),
-                    restingRadius = 20.dp,
-                    pressedRadius = 15.dp,
-                    shadowElevation = 4.dp,
+                    modifier = Modifier.size(56.dp),
+                    restingRadius = 16.dp,
+                    pressedRadius = 13.dp,
+                    shadowElevation = 0.dp,
                     contentPadding = PaddingValues(0.dp),
                     color = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary
                 ) {
-                    Symbol(DialerSymbol.Keypad, stringResource(R.string.expressive_keypad), Modifier.size(26.dp))
+                    Symbol(DialerSymbol.Keypad, stringResource(R.string.expressive_keypad), Modifier.size(24.dp))
                 }
             }
         }) { padding ->
@@ -176,41 +178,76 @@ fun DialerHome(
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
+            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 12.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.expressive_phone), style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    val titleEffects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+                    Text(
+                        stringResource(R.string.expressive_phone).uppercase(),
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.1.sp,
+                        color = if (isSystemInDarkTheme()) Color(0xFF6B7282) else Color(0xFF7E8594)
+                    )
+                    val titleEffects = tween<Float>(durationMillis = 160)
                     AnimatedContent(
                         labels.getOrElse(tab) { "" },
                         transitionSpec = { fadeIn(titleEffects) togetherWith fadeOut(titleEffects) },
                         label = "page title"
                     ) {
                         Text(it, Modifier.semantics { heading() },
-                            style = MaterialTheme.typography.displaySmallEmphasized,
-                            color = MaterialTheme.colorScheme.primary)
+                            style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface)
                     }
                 }
-                FilledTonalIconButton(onClick = onSettings) { Symbol(DialerSymbol.Settings, stringResource(R.string.expressive_settings)) }
+                Surface(
+                    onClick = onSettings,
+                    shape = RoundedCornerShape(11.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.size(40.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Symbol(DialerSymbol.Settings, stringResource(R.string.expressive_settings), Modifier.size(20.dp))
+                    }
+                }
             }
             AnimatedVisibility(
                 visible = tab != 1 && tab != 4,
-                enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()) +
-                    expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()),
-                exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
-                    shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec())
+                enter = fadeIn(tween(150)) + expandVertically(tween(180)),
+                exit = fadeOut(tween(120)) + shrinkVertically(tween(150))
             ) {
-                TextField(query, onQuery, Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 4.dp).heightIn(min = 56.dp),
-                    textStyle = MaterialTheme.typography.bodyLarge,
-                    placeholder = { Text(stringResource(R.string.expressive_search)) },
-                    leadingIcon = { Symbol(DialerSymbol.Search) },
-                    trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { onQuery("") }) {
-                        Symbol(DialerSymbol.Close, stringResource(R.string.expressive_clear))
-                    } }, singleLine = true, shape = CircleShape,
-                    colors = TextFieldDefaults.colors(focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent))
+                TextField(
+                    query,
+                    onQuery,
+                    Modifier.fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .padding(bottom = 4.dp)
+                        .heightIn(min = 48.dp)
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp)),
+                    textStyle = MaterialTheme.typography.bodyMedium,
+                    placeholder = {
+                        Text(
+                            stringResource(R.string.expressive_search),
+                            color = if (isSystemInDarkTheme()) Color(0xFF6B7282) else Color(0xFF7E8594)
+                        )
+                    },
+                    leadingIcon = { Symbol(DialerSymbol.Search, modifier = Modifier.size(19.dp)) },
+                    trailingIcon = {
+                        if (query.isNotEmpty()) IconButton(onClick = { onQuery("") }) {
+                            Symbol(DialerSymbol.Close, stringResource(R.string.expressive_clear), Modifier.size(18.dp))
+                        }
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                    )
+                )
             }
             val pageEffects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
             val pageSpatial = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
@@ -246,8 +283,8 @@ fun DialerHome(
                     else -> LazyColumn(Modifier.fillMaxSize().then(
                         keyboardScrollConnection?.let { Modifier.nestedScroll(it) } ?: Modifier
                     ), contentPadding = PaddingValues(
-                        start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp + bottomClearance),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp + bottomClearance),
+                        verticalArrangement = Arrangement.spacedBy(0.dp)) {
                         if (page == 0) {
                             item {
                                 ExpressiveChoiceGroup(
@@ -298,6 +335,7 @@ fun DialerHome(
                                 itemsIndexed(recentContactMatches, key = { _, it -> "search_contact_${it.id}:${it.number}" }) { index, contact ->
                                     ContactRow(contact, onClick = { person = contact }, onCall = { onCall(contact.number) },
                                         shape = dialerGroupedShape(index == 0, index == recentContactMatches.lastIndex),
+                                        first = index == 0, last = index == recentContactMatches.lastIndex,
                                         modifier = Modifier.animateItem())
                                 }
                             }
@@ -321,19 +359,32 @@ fun DialerHome(
                                     Row(Modifier.fillMaxWidth().animateItem().padding(vertical = 4.dp),
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         row.forEach { contact ->
-                                            Surface(Modifier.weight(1f), shape = RoundedCornerShape(24.dp),
+                                            Surface(
+                                                Modifier.weight(1f),
+                                                shape = RoundedCornerShape(16.dp),
                                                 color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                                contentColor = MaterialTheme.colorScheme.onSurface) {
+                                                contentColor = MaterialTheme.colorScheme.onSurface,
+                                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                            ) {
                                                 Column(Modifier.fillMaxWidth().combinedClickable(
-                                                    onClick = { person = contact }, onLongClick = { person = contact }).padding(16.dp),
+                                                    onClick = { person = contact }, onLongClick = { person = contact }).padding(14.dp),
                                                     horizontalAlignment = Alignment.CenterHorizontally,
-                                                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                                    ContactAvatar(contact.name, Modifier.size(64.dp), number = contact.number)
-                                                    Text(contact.name, style = MaterialTheme.typography.titleMediumEmphasized,
+                                                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                    ContactAvatar(contact.name, Modifier.size(56.dp), number = contact.number)
+                                                    Text(contact.name, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                                                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                                         maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                                    FilledTonalIconButton(onClick = { onCall(contact.number) }) {
-                                                        Symbol(DialerSymbol.Phone, stringResource(R.string.expressive_call_person, contact.name))
+                                                    Surface(
+                                                        onClick = { onCall(contact.number) },
+                                                        shape = RoundedCornerShape(10.dp),
+                                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                        contentColor = MaterialTheme.colorScheme.onSurface,
+                                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                                        modifier = Modifier.size(38.dp)
+                                                    ) {
+                                                        Box(contentAlignment = Alignment.Center) {
+                                                            Symbol(DialerSymbol.Phone, stringResource(R.string.expressive_call_person, contact.name), Modifier.size(18.dp))
+                                                        }
                                                     }
                                                 }
                                             }
@@ -345,9 +396,13 @@ fun DialerHome(
                                 itemsIndexed(contactNameGroups, key = { index, group ->
                                     if (group.name.isNotBlank()) "contact_name:${group.name}" else "unnamed_contact:$index"
                                 }) { index, group ->
-                                    Surface(modifier = Modifier.animateItem(),
-                                        shape = dialerGroupedShape(index == 0, index == contactNameGroups.lastIndex),
-                                        color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                                    val first = index == 0
+                                    val last = index == contactNameGroups.lastIndex
+                                    Surface(
+                                        modifier = Modifier.animateItem().commandGroupSlice(first, last),
+                                        shape = dialerGroupedShape(first, last),
+                                        color = MaterialTheme.colorScheme.surfaceContainerLow
+                                    ) {
                                         Column(Modifier.fillMaxWidth()) {
                                             Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 4.dp),
                                                 verticalAlignment = Alignment.CenterVertically) {
@@ -375,6 +430,7 @@ fun DialerHome(
                             } else itemsIndexed(contacts, key = { _, contact -> "${contact.id}:${contact.number}" }) { index, contact ->
                                 ContactRow(contact, onClick = { person = contact }, onCall = { onCall(contact.number) },
                                     shape = dialerGroupedShape(index == 0, index == contacts.lastIndex),
+                                    first = index == 0, last = index == contacts.lastIndex,
                                     modifier = Modifier.animateItem())
                             }
                         }
@@ -432,19 +488,38 @@ fun DialerHome(
 @Composable
 private fun ContactRow(
     contact: Person, onClick: () -> Unit, onCall: () -> Unit,
-    shape: Shape = RoundedCornerShape(24.dp), modifier: Modifier = Modifier
+    shape: Shape = RoundedCornerShape(16.dp),
+    first: Boolean = true, last: Boolean = true,
+    modifier: Modifier = Modifier
 ) {
-    Surface(modifier = modifier, shape = shape, color = MaterialTheme.colorScheme.surfaceContainerLow) {
-        Row(Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onClick).padding(14.dp),
+    Surface(
+        modifier = modifier.commandGroupSlice(first, last),
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow
+    ) {
+        Row(Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically) {
             ContactAvatar(contact.name, number = contact.number)
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                Text(contact.name, style = MaterialTheme.typography.titleMediumEmphasized,
+                Text(contact.name, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(contact.number, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    contact.number,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 11.5.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
-            IconButton(onClick = onCall) {
-                Symbol(DialerSymbol.Phone, stringResource(R.string.expressive_call_person, contact.name))
+            Surface(
+                onClick = onCall,
+                shape = RoundedCornerShape(9.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(34.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Symbol(DialerSymbol.Phone, stringResource(R.string.expressive_call_person, contact.name), Modifier.size(17.dp))
+                }
             }
         }
     }
@@ -466,9 +541,15 @@ internal fun RecentCall.typeLabel(): String = stringResource(if (voipPackage != 
     else -> R.string.expressive_incoming
 })
 @Composable
-fun SectionLabel(text: String) = Text(text,
-    Modifier.padding(start = 8.dp, top = 20.dp, bottom = 8.dp).semantics { heading() },
-    style = MaterialTheme.typography.titleSmallEmphasized, color = MaterialTheme.colorScheme.primary)
+fun SectionLabel(text: String) = Text(
+    text.uppercase(),
+    Modifier.padding(start = 4.dp, top = 16.dp, bottom = 7.dp).semantics { heading() },
+    fontFamily = FontFamily.Monospace,
+    fontSize = 10.5.sp,
+    fontWeight = FontWeight.Bold,
+    letterSpacing = 1.1.sp,
+    color = if (isSystemInDarkTheme()) Color(0xFF6B7282) else Color(0xFF7E8594)
+)
 @Composable
 fun EmptyDialerState(icon: DialerSymbol, title: String, body: String, action: String? = null, onClick: () -> Unit = {}) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 40.dp), horizontalAlignment = Alignment.CenterHorizontally,
@@ -512,16 +593,24 @@ fun DialerKeypad(onDigit: (String) -> Unit, onLongDigit: (String) -> Unit = onDi
                     ExpressiveTile(onClick = { tones.play(digit); onDigit(digit) },
                         onLongClick = { tones.play(digit); onLongDigit(digit) },
                         highlightOnPress = true,
-                        restingRadius = 52.dp,
-                        pressedRadius = 18.dp,
+                        restingRadius = 15.dp,
+                        pressedRadius = 12.dp,
                         modifier = Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(digit, style = MaterialTheme.typography.headlineLargeEmphasized)
+                            Text(
+                                digit,
+                                style = MaterialTheme.typography.headlineSmall.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontFeatureSettings = "tnum"
+                                )
+                            )
                             Text(
                                 letters.ifBlank { " " },
-                                style = MaterialTheme.typography.labelSmall,
-                                letterSpacing = 1.5.sp,
-                                color = LocalContentColor.current.copy(alpha = .7f)
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.1.sp,
+                                color = LocalContentColor.current.copy(alpha = .62f)
                             )
                         }
                     }
